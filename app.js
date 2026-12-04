@@ -59,6 +59,51 @@ function vendorOf(certName) {
   return c ? c.vendor : '';
 }
 
+// ---------- Vendor badges ----------
+const VENDOR_LOGOS = {
+  'Cisco':           'cisco.png',
+  'Microsoft Azure': 'microsoft-azure.png',
+  'AWS':             'aws.png',
+  'Fortinet':        'fortinet.png',
+  'VMware':          'vmware.png',
+  'Palo Alto':       'palo-alto.png',
+  'Huawei':          'huawei.png',
+  'Oracle':          'oracle.png',
+  'Juniper':         'juniper.png',
+  'Commvault':       'commvault.png',
+  'Other':           'other.png',
+};
+
+// Cache which logo files have 404'd so we only try each once
+const _logoMissing = new Set();
+
+function vendorBadge(vendor) {
+  const name = vendor || 'Other';
+  const file = VENDOR_LOGOS[name];
+  if (file && !_logoMissing.has(file)) {
+    return `<img src="assets/vendors/${file}" alt="${escapeAttr(name)}" class="vendor-logo" title="${escapeAttr(name)}"
+             onerror="this.replaceWith(vendorChipFor('${escapeAttr(name)}'))">`;
+  }
+  return vendorChipHtml(name);
+}
+
+function vendorChipHtml(name) {
+  const letter = (name || '?').trim().charAt(0).toUpperCase() || '?';
+  const hue = [...name].reduce((h, c) => h + c.charCodeAt(0), 0) % 360;
+  return `<span class="vendor-chip" style="background: hsl(${hue}, 60%, 32%);" title="${escapeAttr(name)}">${escapeHtml(letter)}</span>`;
+}
+
+// Called from the img onerror above; must return a real DOM node
+function vendorChipFor(name) {
+  const file = VENDOR_LOGOS[name];
+  if (file) _logoMissing.add(file);
+  const tmp = document.createElement('span');
+  tmp.outerHTML = vendorChipHtml(name);
+  const wrap = document.createElement('div');
+  wrap.innerHTML = vendorChipHtml(name);
+  return wrap.firstChild;
+}
+
 // ---------- Rendering ----------
 function render() {
   document.querySelectorAll('.tab-btn').forEach(b => {
@@ -440,7 +485,7 @@ function rowCert(p, c) {
     <tr class="${rowCls}" style="border-top: 1px solid var(--border);">
       <td class="py-2">${escapeHtml(c.name)}</td>
       <td class="py-2">${fmtPrice(c.price)}</td>
-      <td class="py-2">${escapeHtml(c.vendor || '')}</td>
+      <td class="py-2"><span class="vendor-cell">${vendorBadge(c.vendor)}<span>${escapeHtml(c.vendor || '')}</span></span></td>
       <td class="py-2"><span class="status-pill status-${c.status}">${c.status}</span></td>
       <td class="py-2">${dateCell}</td>
       <td class="py-2">${expiry}${d !== null && d >= 0 && d <= 90 ? ` <span style="color:#B45309;">(${d}d)</span>` : ''}${d !== null && d < 0 ? ' <span style="color:#991B1B;">(expired)</span>' : ''}</td>
@@ -492,7 +537,7 @@ function renderInProgress() {
               <tr style="border-top: 1px solid var(--border);">
                 <td class="py-2 font-medium">${escapeHtml(p.name)}</td>
                 <td class="py-2">${escapeHtml(c.name)}</td>
-                <td class="py-2">${escapeHtml(c.vendor || '')}</td>
+                <td class="py-2"><span class="vendor-cell">${vendorBadge(c.vendor)}<span>${escapeHtml(c.vendor || '')}</span></span></td>
                 <td class="py-2"><span class="status-pill status-${c.status}">${c.status}</span></td>
                 <td class="py-2">${dateTxt}</td>
                 <td class="py-2">${escapeHtml(p.department || '—')}</td>
@@ -542,7 +587,7 @@ function renderExpiring() {
             <tr class="${days < 0 ? 'expired-row' : 'warn-row'}" style="border-top: 1px solid var(--border);">
               <td class="py-2 font-medium">${escapeHtml(p.name)}</td>
               <td class="py-2">${escapeHtml(c.name)}</td>
-              <td class="py-2">${escapeHtml(c.vendor || '')}</td>
+              <td class="py-2"><span class="vendor-cell">${vendorBadge(c.vendor)}<span>${escapeHtml(c.vendor || '')}</span></span></td>
               <td class="py-2">${fmtDate(c.expiryDate)}</td>
               <td class="py-2">${days < 0 ? `<span style="color:#991B1B;">expired ${-days}d ago</span>` : `${days}d`}</td>
             </tr>
@@ -636,7 +681,7 @@ function renderSkills() {
                       ${recs.map(r => `
                         <tr style="border-top: 1px solid var(--border);">
                           <td class="py-2 font-medium">${escapeHtml(r.name)}</td>
-                          <td class="py-2">${escapeHtml(r.vendor)}</td>
+                          <td class="py-2"><span class="vendor-cell">${vendorBadge(r.vendor)}<span>${escapeHtml(r.vendor)}</span></span></td>
                           <td class="py-2" style="color: var(--muted);">${escapeHtml(r.reason)}</td>
                         </tr>
                       `).join('')}

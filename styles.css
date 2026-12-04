@@ -198,6 +198,33 @@ button, label.cursor-pointer, .tab-btn {
   font-family: inherit;
 }
 
+/* ---------- Vendor badges ---------- */
+.vendor-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1;
+}
+.vendor-logo {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+  flex: none;
+}
+.vendor-chip {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
 /* ---------- Status pills ---------- */
 .status-pill {
   display: inline-block;
