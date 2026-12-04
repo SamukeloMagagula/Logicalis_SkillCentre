@@ -328,7 +328,13 @@ button, label.cursor-pointer, .tab-btn {
 }
 
 /* Wide modal for person profile */
-.modal-wide { max-width: 760px; width: 94vw; }
+.modal-wide {
+  max-width: 1060px;
+  width: 94vw;
+  padding: 28px 32px;
+}
+.modal-wide table { width: 100%; }
+.modal-wide .trophy-wall { padding-top: 18px; padding-bottom: 10px; gap: 18px; }
 
 /* Trophy wall (passed certs under person profile) */
 .trophy-wall {
