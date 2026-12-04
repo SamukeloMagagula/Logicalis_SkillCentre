@@ -71,6 +71,7 @@ try {
     }
 
     $pdo->commit();
+    audit_log('import', 'people', null, "$peopleCount people, $certCount certs" . ($replace ? ' (replace)' : ''));
     json_response(['ok' => true, 'people' => $peopleCount, 'certs' => $certCount]);
 } catch (Throwable $e) {
     $pdo->rollBack();

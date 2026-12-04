@@ -84,7 +84,9 @@ if ($method === 'POST') {
             clean_date($kpi['startDate'] ?? null),
             clean_date($kpi['deadline'] ?? null),
         ]);
-        json_response(['id' => (int)db()->lastInsertId()], 201);
+        $newId = (int)db()->lastInsertId();
+        audit_log('person_create', 'person', $newId, $name);
+        json_response(['id' => $newId], 201);
     }
 
     if ($action === 'update_person') {
@@ -109,13 +111,18 @@ if ($method === 'POST') {
             clean_date($kpi['deadline'] ?? null),
             $id,
         ]);
+        audit_log('person_update', 'person', $id, $name);
         json_response(['ok' => true]);
     }
 
     if ($action === 'delete_person') {
         $id = clean_int($body['id'] ?? 0);
         if (!$id) json_response(['error' => 'id_required'], 400);
+        $row = db()->prepare('SELECT name FROM people WHERE id=?');
+        $row->execute([$id]);
+        $pname = $row->fetchColumn();
         db()->prepare('DELETE FROM people WHERE id=?')->execute([$id]);
+        audit_log('person_delete', 'person', $id, $pname ?: null);
         json_response(['ok' => true]);
     }
 
@@ -139,7 +146,9 @@ if ($method === 'POST') {
             clean_str($body['notes'] ?? null, 10000),
             clean_decimal($body['price'] ?? null),
         ]);
-        json_response(['id' => (int)db()->lastInsertId()], 201);
+        $newId = (int)db()->lastInsertId();
+        audit_log('cert_create', 'cert', $newId, "$name (person $pid)");
+        json_response(['id' => $newId], 201);
     }
 
     if ($action === 'update_cert') {
@@ -161,13 +170,18 @@ if ($method === 'POST') {
             clean_decimal($body['price'] ?? null),
             $id,
         ]);
+        audit_log('cert_update', 'cert', $id, $name);
         json_response(['ok' => true]);
     }
 
     if ($action === 'delete_cert') {
         $id = clean_int($body['id'] ?? 0);
         if (!$id) json_response(['error' => 'id_required'], 400);
+        $row = db()->prepare('SELECT name FROM certs WHERE id=?');
+        $row->execute([$id]);
+        $cname = $row->fetchColumn();
         db()->prepare('DELETE FROM certs WHERE id=?')->execute([$id]);
+        audit_log('cert_delete', 'cert', $id, $cname ?: null);
         json_response(['ok' => true]);
     }
 }

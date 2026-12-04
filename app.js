@@ -1197,10 +1197,169 @@ function exportExcel() {
   toast('Excel exported.', 'ok', 'Download started');
 }
 
+// ---------- Users ----------
+async function renderUsers() {
+  const box = document.getElementById('users-list');
+  if (!box) return;
+  try {
+    const users = await api('api/users.php');
+    if (!users.length) {
+      box.innerHTML = '<div class="card text-center" style="color: var(--muted);">No users yet.</div>';
+      return;
+    }
+    box.innerHTML = `
+      <div class="card">
+        <table class="w-full text-sm">
+          <thead>
+            <tr style="color: var(--muted); text-align: left;">
+              <th class="py-2">Username</th>
+              <th class="py-2">Created</th>
+              <th class="py-2">Last login</th>
+              <th class="py-2 text-right"></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${users.map(u => `
+              <tr style="border-top: 1px solid var(--border);">
+                <td class="py-2 font-medium">
+                  ${escapeHtml(u.username)}
+                  ${u.self ? '<span class="text-xs" style="color: var(--muted);"> (you)</span>' : ''}
+                </td>
+                <td class="py-2">${escapeHtml(u.created_at || '—')}</td>
+                <td class="py-2">${escapeHtml(u.last_login_at || '—')}</td>
+                <td class="py-2 text-right">
+                  <button class="text-xs px-2 py-1 rounded border" onclick="resetUserPassword(${u.id}, '${escapeAttr(u.username)}')">Reset password</button>
+                  ${u.self ? '' : `<button class="text-xs px-2 py-1 rounded border" style="color:#991B1B;" onclick="deleteUser(${u.id}, '${escapeAttr(u.username)}')">Delete</button>`}
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } catch (err) {
+    box.innerHTML = `<div class="card" style="color:#991B1B;">Failed to load users: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function openUserModal() {
+  document.getElementById('modal-root').innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-semibold">Add User</h2>
+          <button onclick="closeModal()" class="text-xl" style="color: var(--muted);">×</button>
+        </div>
+        <div class="space-y-3">
+          <div><label>Username</label><input class="input" id="u-name" autocomplete="off" placeholder="At least 3 characters"></div>
+          <div><label>Password</label><input class="input" type="password" id="u-pass" autocomplete="new-password" placeholder="At least 8 characters"></div>
+        </div>
+        <div class="flex justify-end gap-2 mt-6">
+          <button class="px-4 py-2 rounded border" onclick="closeModal()">Cancel</button>
+          <button class="px-4 py-2 rounded btn-accent" onclick="saveUser()">Create</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function saveUser() {
+  const username = document.getElementById('u-name').value.trim();
+  const password = document.getElementById('u-pass').value;
+  if (username.length < 3) { toast('Username must be at least 3 characters.', 'error'); return; }
+  if (password.length < 8) { toast('Password must be at least 8 characters.', 'error'); return; }
+  try {
+    await api('api/users.php', { method: 'POST', body: { action: 'create_user', username, password } });
+    closeModal();
+    toast(`User ${username} created.`, 'ok', 'Saved');
+    renderUsers();
+  } catch (err) {
+    const msg = err.message === 'username_exists' ? 'That username is taken.' : err.message;
+    toast(msg, 'error', 'Cannot create');
+  }
+}
+
+async function deleteUser(id, username) {
+  if (!confirm(`Delete user ${username}? They will not be able to sign in again.`)) return;
+  try {
+    await api('api/users.php', { method: 'POST', body: { action: 'delete_user', id } });
+    toast(`User ${username} deleted.`, 'warn', 'Removed');
+    renderUsers();
+  } catch (err) {
+    const msg = err.message === 'cannot_delete_self' ? "You can't delete your own account."
+              : err.message === 'cannot_delete_last_user' ? "Can't delete the last remaining user."
+              : err.message;
+    toast(msg, 'error', 'Delete failed');
+  }
+}
+
+async function resetUserPassword(id, username) {
+  const pw = prompt(`New password for ${username} (at least 8 characters):`);
+  if (pw === null) return;
+  if (pw.length < 8) { toast('Password must be at least 8 characters.', 'error'); return; }
+  try {
+    await api('api/users.php', { method: 'POST', body: { action: 'reset_password', id, password: pw } });
+    toast(`Password reset for ${username}.`, 'ok');
+  } catch (err) {
+    toast(err.message, 'error', 'Reset failed');
+  }
+}
+
+// ---------- Logs ----------
+async function renderLogs() {
+  const box = document.getElementById('logs-list');
+  if (!box) return;
+  const action = document.getElementById('logs-action-filter')?.value || '';
+  const user   = document.getElementById('logs-user-filter')?.value.trim() || '';
+  const qs = new URLSearchParams();
+  if (action) qs.set('action', action);
+  if (user)   qs.set('user', user);
+  qs.set('limit', '500');
+  try {
+    const rows = await api('api/logs.php?' + qs.toString());
+    if (!rows.length) {
+      box.innerHTML = '<div class="card text-center" style="color: var(--muted);">No log entries match.</div>';
+      return;
+    }
+    box.innerHTML = `
+      <div class="card">
+        <table class="w-full text-sm">
+          <thead>
+            <tr style="color: var(--muted); text-align: left;">
+              <th class="py-2">When</th>
+              <th class="py-2">User</th>
+              <th class="py-2">Action</th>
+              <th class="py-2">Entity</th>
+              <th class="py-2">Detail</th>
+              <th class="py-2">IP</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr style="border-top: 1px solid var(--border);">
+                <td class="py-2" style="white-space: nowrap;">${escapeHtml(r.created_at || '')}</td>
+                <td class="py-2">${escapeHtml(r.username || '—')}</td>
+                <td class="py-2"><code style="font-size:12px;">${escapeHtml(r.action)}</code></td>
+                <td class="py-2">${escapeHtml(r.entity || '')}${r.entity_id ? ' #' + r.entity_id : ''}</td>
+                <td class="py-2">${escapeHtml(r.detail || '')}</td>
+                <td class="py-2" style="color: var(--muted);">${escapeHtml(r.ip || '')}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } catch (err) {
+    box.innerHTML = `<div class="card" style="color:#991B1B;">Failed to load logs: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
 // ---------- Boot ----------
 function switchTab(name) {
   state.activeTab = name;
   render();
+  if (name === 'users') renderUsers();
+  if (name === 'logs')  renderLogs();
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
@@ -1225,6 +1384,13 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('print-btn').addEventListener('click', () => window.print());
   document.getElementById('import-input').addEventListener('change', importData);
   document.getElementById('import-excel-input').addEventListener('change', importExcel);
+  document.getElementById('add-user-btn')?.addEventListener('click', openUserModal);
+  document.getElementById('logs-refresh')?.addEventListener('click', renderLogs);
+  document.getElementById('logs-action-filter')?.addEventListener('change', renderLogs);
+  document.getElementById('logs-user-filter')?.addEventListener('input', () => {
+    clearTimeout(window.__logsDebounce);
+    window.__logsDebounce = setTimeout(renderLogs, 250);
+  });
   render();
   try {
     await reloadPeople();

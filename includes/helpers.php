@@ -36,6 +36,26 @@ function clean_int($v, int $default = 0): int {
     return (int)(is_numeric($v) ? $v : $default);
 }
 
+function audit_log(string $action, ?string $entity = null, ?int $entity_id = null, ?string $detail = null): void {
+    try {
+        $u = (session_status() === PHP_SESSION_ACTIVE) ? ($_SESSION ?? []) : [];
+        db()->prepare(
+            'INSERT INTO audit_log (user_id, username, action, entity, entity_id, detail, ip)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
+        )->execute([
+            $u['user_id']  ?? null,
+            $u['username'] ?? null,
+            $action,
+            $entity,
+            $entity_id,
+            $detail !== null ? mb_substr($detail, 0, 255) : null,
+            $_SERVER['REMOTE_ADDR'] ?? null,
+        ]);
+    } catch (Throwable $e) {
+        error_log('audit_log failed: ' . $e->getMessage());
+    }
+}
+
 function clean_decimal($v): ?string {
     if ($v === '' || $v === null) return null;
     if (!is_numeric($v)) return null;

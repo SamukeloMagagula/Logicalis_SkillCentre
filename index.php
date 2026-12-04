@@ -78,6 +78,8 @@ $csrf = csrf_token();
       <button class="tab-btn" data-tab="expiring">Expiring Soon</button>
       <button class="tab-btn" data-tab="kpis">KPIs</button>
       <button class="tab-btn" data-tab="skills">Skill Gaps</button>
+      <button class="tab-btn" data-tab="users">Users</button>
+      <button class="tab-btn" data-tab="logs">Logs</button>
     </div>
   </nav>
 
@@ -148,6 +150,38 @@ $csrf = csrf_token();
         <select class="select filter-select" id="expiring-dept-filter"><option value="">All departments</option></select>
       </div>
       <div id="expiring-list"></div>
+    </section>
+
+    <section class="tab-panel" data-tab="users" style="display:none;">
+      <div class="flex justify-between items-center mb-3">
+        <div class="text-sm" style="color: var(--muted);">Admins who can sign in to SkillCentre.</div>
+        <button id="add-user-btn" class="text-sm btn-accent px-3 py-2 rounded font-medium">+ Add User</button>
+      </div>
+      <div id="users-list"></div>
+    </section>
+
+    <section class="tab-panel" data-tab="logs" style="display:none;">
+      <div class="filter-bar">
+        <select class="select filter-select" id="logs-action-filter">
+          <option value="">All actions</option>
+          <option value="login">login</option>
+          <option value="login_failed">login_failed</option>
+          <option value="logout">logout</option>
+          <option value="person_create">person_create</option>
+          <option value="person_update">person_update</option>
+          <option value="person_delete">person_delete</option>
+          <option value="cert_create">cert_create</option>
+          <option value="cert_update">cert_update</option>
+          <option value="cert_delete">cert_delete</option>
+          <option value="import">import</option>
+          <option value="user_create">user_create</option>
+          <option value="user_delete">user_delete</option>
+          <option value="user_password_reset">user_password_reset</option>
+        </select>
+        <input id="logs-user-filter" class="input" placeholder="Filter by username" style="max-width: 220px;">
+        <button id="logs-refresh" class="text-sm px-3 py-2 rounded border">Refresh</button>
+      </div>
+      <div id="logs-list"></div>
     </section>
 
   </main>

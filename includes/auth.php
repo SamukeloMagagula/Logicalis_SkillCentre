@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/helpers.php';
 
 function session_start_once(): void {
     if (session_status() === PHP_SESSION_ACTIVE) return;
@@ -53,7 +54,10 @@ function login(string $username, string $password): bool {
     $stmt = db()->prepare('SELECT id, username, password_hash FROM users WHERE username = ? LIMIT 1');
     $stmt->execute([$username]);
     $row = $stmt->fetch();
-    if (!$row || !password_verify($password, $row['password_hash'])) return false;
+    if (!$row || !password_verify($password, $row['password_hash'])) {
+        audit_log('login_failed', 'user', null, $username);
+        return false;
+    }
 
     session_start_once();
     session_regenerate_id(true);
@@ -61,11 +65,13 @@ function login(string $username, string $password): bool {
     $_SESSION['username'] = $row['username'];
 
     db()->prepare('UPDATE users SET last_login_at = NOW() WHERE id = ?')->execute([$row['id']]);
+    audit_log('login', 'user', (int)$row['id']);
     return true;
 }
 
 function logout(): void {
     session_start_once();
+    audit_log('logout', 'user', isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null);
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
         $p = session_get_cookie_params();
