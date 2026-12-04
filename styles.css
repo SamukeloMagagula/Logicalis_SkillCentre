@@ -163,15 +163,23 @@ header .btn-accent:hover { background: var(--accent-dark); }
   justify-content: center;
 }
 .user-name { color: #fff; }
-.user-signout {
+.btn-signout {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
   color: #fff;
-  opacity: 0.75;
-  font-size: 14px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.35);
   text-decoration: none;
-  padding: 0 4px;
-  line-height: 1;
+  transition: background 0.15s, border-color 0.15s;
 }
-.user-signout:hover { opacity: 1; }
+.btn-signout:hover {
+  background: rgba(255,255,255,0.18);
+  border-color: rgba(255,255,255,0.6);
+}
 
 @media (max-width: 720px) {
   .user-name { display: none; }

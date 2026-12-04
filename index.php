@@ -53,8 +53,8 @@ $csrf = csrf_token();
         <div class="user-chip">
           <span class="user-avatar"><?= htmlspecialchars(strtoupper(substr($user['username'], 0, 1)), ENT_QUOTES) ?></span>
           <span class="user-name"><?= htmlspecialchars($user['username'], ENT_QUOTES) ?></span>
-          <a href="logout.php" class="user-signout" title="Sign out" aria-label="Sign out">⎋</a>
         </div>
+        <a href="logout.php" class="btn-signout">Sign out</a>
       </div>
     </div>
   </header>
