@@ -198,31 +198,36 @@ button, label.cursor-pointer, .tab-btn {
   font-family: inherit;
 }
 
-/* ---------- Vendor badges ---------- */
+/* ---------- Vendor / cert badges ---------- */
 .vendor-cell,
 .cert-cell {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  line-height: 1;
+  gap: 10px;
+  line-height: 1.2;
 }
+.cert-cell > span { font-weight: 500; }
 .cert-logo {
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
   display: block;
   flex: none;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(10,10,10,0.08), 0 0 0 1px rgba(10,10,10,0.04);
+  background: #fff;
+  padding: 2px;
 }
 .vendor-logo {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   object-fit: contain;
   display: block;
   flex: none;
 }
 .vendor-chip {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 4px;
   color: #fff;
   font-size: 11px;
@@ -232,6 +237,12 @@ button, label.cursor-pointer, .tab-btn {
   justify-content: center;
   flex: none;
 }
+
+/* Table row polish */
+.card table tbody tr { transition: background 0.1s; }
+.card table tbody tr:hover { background: var(--surface-alt); }
+.card table th,
+.card table td { padding-top: 10px; padding-bottom: 10px; }
 
 /* ---------- Status pills ---------- */
 .status-pill {

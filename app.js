@@ -496,7 +496,7 @@ function rowCert(p, c) {
     <tr class="${rowCls}" style="border-top: 1px solid var(--border);">
       <td class="py-2"><span class="cert-cell">${certBadge(c.name, c.vendor)}<span>${escapeHtml(c.name)}</span></span></td>
       <td class="py-2">${fmtPrice(c.price)}</td>
-      <td class="py-2"><span class="vendor-cell">${vendorBadge(c.vendor)}<span>${escapeHtml(c.vendor || '')}</span></span></td>
+      <td class="py-2" style="color: var(--muted);">${escapeHtml(c.vendor || '')}</td>
       <td class="py-2"><span class="status-pill status-${c.status}">${c.status}</span></td>
       <td class="py-2">${dateCell}</td>
       <td class="py-2">${expiry}${d !== null && d >= 0 && d <= 90 ? ` <span style="color:#B45309;">(${d}d)</span>` : ''}${d !== null && d < 0 ? ' <span style="color:#991B1B;">(expired)</span>' : ''}</td>
@@ -548,7 +548,7 @@ function renderInProgress() {
               <tr style="border-top: 1px solid var(--border);">
                 <td class="py-2 font-medium">${escapeHtml(p.name)}</td>
                 <td class="py-2"><span class="cert-cell">${certBadge(c.name, c.vendor)}<span>${escapeHtml(c.name)}</span></span></td>
-                <td class="py-2"><span class="vendor-cell">${vendorBadge(c.vendor)}<span>${escapeHtml(c.vendor || '')}</span></span></td>
+                <td class="py-2" style="color: var(--muted);">${escapeHtml(c.vendor || '')}</td>
                 <td class="py-2"><span class="status-pill status-${c.status}">${c.status}</span></td>
                 <td class="py-2">${dateTxt}</td>
                 <td class="py-2">${escapeHtml(p.department || '—')}</td>
@@ -598,7 +598,7 @@ function renderExpiring() {
             <tr class="${days < 0 ? 'expired-row' : 'warn-row'}" style="border-top: 1px solid var(--border);">
               <td class="py-2 font-medium">${escapeHtml(p.name)}</td>
               <td class="py-2"><span class="cert-cell">${certBadge(c.name, c.vendor)}<span>${escapeHtml(c.name)}</span></span></td>
-              <td class="py-2"><span class="vendor-cell">${vendorBadge(c.vendor)}<span>${escapeHtml(c.vendor || '')}</span></span></td>
+              <td class="py-2" style="color: var(--muted);">${escapeHtml(c.vendor || '')}</td>
               <td class="py-2">${fmtDate(c.expiryDate)}</td>
               <td class="py-2">${days < 0 ? `<span style="color:#991B1B;">expired ${-days}d ago</span>` : `${days}d`}</td>
             </tr>
@@ -692,7 +692,7 @@ function renderSkills() {
                       ${recs.map(r => `
                         <tr style="border-top: 1px solid var(--border);">
                           <td class="py-2 font-medium"><span class="cert-cell">${certBadge(r.name, r.vendor)}<span>${escapeHtml(r.name)}</span></span></td>
-                          <td class="py-2"><span class="vendor-cell">${vendorBadge(r.vendor)}<span>${escapeHtml(r.vendor)}</span></span></td>
+                          <td class="py-2" style="color: var(--muted);">${escapeHtml(r.vendor)}</td>
                           <td class="py-2" style="color: var(--muted);">${escapeHtml(r.reason)}</td>
                         </tr>
                       `).join('')}
