@@ -709,6 +709,7 @@ function renderSkills() {
 
 // ---------- Person modal ----------
 function openPerson(id) {
+  id = id != null ? Number(id) : null;
   state.editingPersonId = id;
   const p = id ? state.people.find(x => x.id === id) : { name: '', title: '', office: '', department: '', manager: '', email: '', kpi: defaultKpi() };
   const kpi = p.kpi || defaultKpi();
@@ -818,6 +819,7 @@ async function savePerson() {
 }
 
 async function deletePerson(id) {
+  id = Number(id);
   const p = state.people.find(x => x.id === id);
   if (!p) return;
   if (!confirm(`Delete ${p.name}? This removes all their certs too.`)) return;
@@ -832,8 +834,11 @@ async function deletePerson(id) {
 
 // ---------- Cert modal ----------
 function openCert(personId, certId) {
+  personId = Number(personId);
+  certId = certId != null && certId !== '' ? Number(certId) : null;
   state.editingCert = { personId, certId };
   const p = state.people.find(x => x.id === personId);
+  if (!p) { toast('Person not found — refresh the page.', 'error'); return; }
   const c = certId ? p.certs.find(x => x.id === certId) : {
     name: '', vendor: '', status: 'Studying',
     passedDate: '', expiryDate: '', examDate: '', notes: '', price: ''
@@ -913,6 +918,7 @@ function onStatusChange() {
 async function saveCert() {
   const { personId, certId } = state.editingCert;
   const p = state.people.find(x => x.id === personId);
+  if (!p) { toast('Person not found — refresh the page.', 'error'); return; }
   const sel = document.getElementById('c-name');
   let name, vendor;
   markInvalid('c-name', false);
@@ -956,6 +962,8 @@ async function saveCert() {
 }
 
 async function deleteCert(personId, certId) {
+  personId = Number(personId);
+  certId = Number(certId);
   const p = state.people.find(x => x.id === personId);
   if (!p) return;
   const c = p.certs.find(x => x.id === certId);
