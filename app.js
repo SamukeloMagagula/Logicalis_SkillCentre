@@ -1,0 +1,1219 @@
+// LogicalisSkillCentre — single-file vanilla JS app
+// Data persists in localStorage under this key.
+const STORAGE_KEY = 'logicalis-skillcentre-v1';
+
+const state = {
+  people: [],
+  activeTab: 'overview',
+  editingPersonId: null,
+  editingCert: null,
+  peopleFilters: { department: '', vendor: '', status: '', sortBy: 'name' },
+  progressDept: '',
+  expiringDept: '',
+  skillsDept: '',
+  kpiFilters: { department: '', status: '' }
+};
+
+// ---------- Storage ----------
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state.people = JSON.parse(raw);
+  } catch (e) {
+    console.warn('Failed to load from storage', e);
+  }
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.people));
+}
+
+// ---------- Helpers ----------
+const uid = () => Math.random().toString(36).slice(2, 10);
+const today = () => new Date().toISOString().slice(0, 10);
+
+function daysUntil(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  return Math.round((d - now) / (1000 * 60 * 60 * 24));
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  return new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function fmtPrice(v) {
+  if (v === '' || v == null) return '—';
+  const n = Number(v);
+  if (!isFinite(n)) return escapeHtml(String(v));
+  return 'R ' + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function vendorOf(certName) {
+  const c = (window.CONFIG.certs || []).find(x => x.name === certName);
+  return c ? c.vendor : '';
+}
+
+// ---------- Rendering ----------
+function render() {
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === state.activeTab);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => {
+    p.style.display = p.dataset.tab === state.activeTab ? 'block' : 'none';
+  });
+
+  renderPeople();
+  renderInProgress();
+  renderExpiring();
+  renderKpis();
+  renderSkills();
+  renderSummary();
+  if (state.activeTab === 'overview') renderOverview();
+}
+
+// ---------- Toasts ----------
+function toast(msg, kind = 'info', title = '') {
+  const root = document.getElementById('toast-root');
+  if (!root) { console.log(`[${kind}] ${title} ${msg}`); return; }
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.innerHTML = `${title ? `<div class="toast-title">${escapeHtml(title)}</div>` : ''}<div class="toast-body">${escapeHtml(msg)}</div>`;
+  root.appendChild(el);
+  setTimeout(() => {
+    el.style.transition = 'opacity 0.2s';
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 200);
+  }, 3200);
+}
+
+// ---------- Overview / Charts ----------
+const _charts = {};
+const PALETTE = ['#D7141A', '#0A0A0A', '#047857', '#B45309', '#3730A3', '#7C3AED', '#DB2777', '#0891B2', '#65A30D', '#9333EA'];
+
+function destroyChart(key) {
+  if (_charts[key]) { _charts[key].destroy(); _charts[key] = null; }
+}
+
+function countBy(arr, keyFn) {
+  const m = new Map();
+  arr.forEach(x => {
+    const k = keyFn(x) || 'Unassigned';
+    m.set(k, (m.get(k) || 0) + 1);
+  });
+  return m;
+}
+
+function renderOverview() {
+  if (typeof Chart === 'undefined') return;
+  const allCerts = state.people.flatMap(p => p.certs.map(c => ({ c, p })));
+
+  // Vendor
+  const byVendor = countBy(allCerts, x => x.c.vendor);
+  renderChart('chart-vendor', 'bar', {
+    labels: [...byVendor.keys()],
+    datasets: [{ label: 'Certs', data: [...byVendor.values()], backgroundColor: PALETTE[0], borderRadius: 4 }]
+  }, { plugins: { legend: { display: false } } });
+
+  // Department
+  const byDept = countBy(state.people, p => p.department);
+  renderChart('chart-department', 'bar', {
+    labels: [...byDept.keys()],
+    datasets: [{ label: 'People', data: [...byDept.values()], backgroundColor: PALETTE[1], borderRadius: 4 }]
+  }, { indexAxis: 'y', plugins: { legend: { display: false } } });
+
+  // KPI Status
+  const kpiCounts = { Achieved: 0, 'On Track': 0, 'At Risk': 0, Missed: 0 };
+  state.people.forEach(p => { kpiCounts[kpiFor(p).status]++; });
+  renderChart('chart-kpi', 'doughnut', {
+    labels: Object.keys(kpiCounts),
+    datasets: [{ data: Object.values(kpiCounts), backgroundColor: ['#047857', '#4B5563', '#B45309', '#991B1B'], borderWidth: 0 }]
+  }, { cutout: '65%', plugins: { legend: { position: 'bottom' } } });
+
+  // Cert Status
+  const byStatus = countBy(allCerts, x => x.c.status);
+  renderChart('chart-status', 'doughnut', {
+    labels: [...byStatus.keys()],
+    datasets: [{ data: [...byStatus.values()], backgroundColor: PALETTE, borderWidth: 0 }]
+  }, { cutout: '65%', plugins: { legend: { position: 'bottom' } } });
+}
+
+function renderChart(id, type, data, extraOpts = {}) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  destroyChart(id);
+  _charts[id] = new Chart(el, {
+    type, data,
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: type === 'bar' ? {
+        x: { grid: { color: '#F3F4F6' }, ticks: { color: '#6B7280' } },
+        y: { grid: { color: '#F3F4F6' }, ticks: { color: '#6B7280', precision: 0 } }
+      } : undefined,
+      plugins: {
+        legend: { labels: { color: '#374151', font: { size: 12 } } },
+        tooltip: { backgroundColor: '#0A0A0A', titleColor: '#fff', bodyColor: '#fff', padding: 8 }
+      },
+      ...extraOpts
+    }
+  });
+}
+
+// ---------- KPI logic ----------
+function defaultKpi() {
+  const y = new Date().getFullYear();
+  return { target: 4, startDate: `${y}-01-01`, deadline: `${y}-12-31` };
+}
+
+function kpiFor(p) {
+  const k = p.kpi || defaultKpi();
+  const start = k.startDate || '';
+  const end = k.deadline || '';
+  const achievedCerts = p.certs.filter(c =>
+    c.status === 'Passed'
+    && c.passedDate
+    && (!start || c.passedDate >= start)
+    && (!end   || c.passedDate <= end)
+  );
+  const achieved = achievedCerts.length;
+  const target = Math.max(0, +k.target || 0);
+  const remaining = Math.max(0, target - achieved);
+  const pct = target === 0 ? 100 : Math.min(100, Math.round((achieved / target) * 100));
+  const days = daysUntil(end);
+  let status;
+  if (achieved >= target) status = 'Achieved';
+  else if (days !== null && days < 0) status = 'Missed';
+  else {
+    // At risk if remaining > days-left/30 (rough: less than one cert per month window)
+    // Simpler: at risk if less than 30 days left AND not yet achieved
+    if (days !== null && days <= 30) status = 'At Risk';
+    else status = 'On Track';
+  }
+  return { target, achieved, remaining, pct, days, status, start, end, achievedCerts };
+}
+
+function renderKpis() {
+  const box = document.getElementById('kpi-list');
+  if (!box) return;
+  const f = state.kpiFilters;
+  const rows = state.people
+    .filter(p => !f.department || (p.department || '') === f.department)
+    .map(p => ({ p, k: kpiFor(p) }))
+    .filter(x => !f.status || x.k.status === f.status);
+
+  // Summary tiles
+  const counts = { Achieved: 0, 'On Track': 0, 'At Risk': 0, Missed: 0 };
+  state.people
+    .filter(p => !f.department || (p.department || '') === f.department)
+    .forEach(p => { counts[kpiFor(p).status]++; });
+  document.getElementById('kpi-stat-achieved').textContent = counts['Achieved'];
+  document.getElementById('kpi-stat-ontrack').textContent = counts['On Track'];
+  document.getElementById('kpi-stat-risk').textContent = counts['At Risk'];
+  document.getElementById('kpi-stat-missed').textContent = counts['Missed'];
+
+  if (rows.length === 0) {
+    box.innerHTML = `<div class="card text-center" style="color: var(--muted);">No people match the filter.</div>`;
+    return;
+  }
+
+  // Group by department
+  const groups = new Map();
+  rows.forEach(({ p, k }) => {
+    const key = p.department || 'Unassigned';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ p, k });
+  });
+  const order = [...(window.CONFIG.departments || [])];
+  const sortedKeys = [
+    ...order.filter(d => groups.has(d)),
+    ...[...groups.keys()].filter(k => !order.includes(k) && k !== 'Unassigned').sort(),
+    ...(groups.has('Unassigned') ? ['Unassigned'] : [])
+  ];
+
+  box.innerHTML = sortedKeys.map(dept => {
+    const items = groups.get(dept);
+    return `
+      <section class="dept-group">
+        <div class="dept-header">
+          <h3>${escapeHtml(dept)}</h3>
+          <span class="dept-count">${items.length} ${items.length === 1 ? 'person' : 'people'}</span>
+        </div>
+        <div class="card">
+          <table class="w-full text-sm">
+            <thead>
+              <tr style="color: var(--muted); text-align: left;">
+                <th class="py-2">Person</th>
+                <th class="py-2">Manager</th>
+                <th class="py-2">Progress</th>
+                <th class="py-2">Target</th>
+                <th class="py-2">Deadline</th>
+                <th class="py-2">Days Left</th>
+                <th class="py-2">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items.map(({ p, k }) => kpiRow(p, k)).join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    `;
+  }).join('');
+}
+
+function kpiRow(p, k) {
+  const barCls = k.status === 'Achieved' ? 'bar-achieved'
+    : k.status === 'Missed'   ? 'bar-missed'
+    : k.status === 'At Risk'  ? 'bar-risk'
+    : 'bar-ontrack';
+  const daysTxt = k.days === null ? '—'
+    : k.days < 0 ? `<span style="color: var(--accent);">${-k.days}d over</span>`
+    : `${k.days}d`;
+  return `
+    <tr style="border-top: 1px solid var(--border);">
+      <td class="py-2 font-medium">${escapeHtml(p.name)}</td>
+      <td class="py-2">${escapeHtml(p.manager || '—')}</td>
+      <td class="py-2" style="min-width: 200px;">
+        <div class="kpi-bar"><div class="kpi-bar-fill ${barCls}" style="width: ${k.pct}%;"></div></div>
+        <div class="text-xs mt-1" style="color: var(--muted);">${k.achieved} of ${k.target} · ${k.pct}%</div>
+      </td>
+      <td class="py-2">${k.target}</td>
+      <td class="py-2">${fmtDate(k.end)}</td>
+      <td class="py-2">${daysTxt}</td>
+      <td class="py-2"><span class="kpi-pill kpi-${k.status.replace(/\s/g, '-')}">${k.status}</span></td>
+    </tr>
+  `;
+}
+
+function renderSummary() {
+  const total = state.people.length;
+  const certsCount = state.people.reduce((n, p) => n + p.certs.length, 0);
+  const inProgress = state.people.reduce((n, p) =>
+    n + p.certs.filter(c => c.status === 'Booked' || c.status === 'Studying').length, 0);
+  const expiring = state.people.reduce((n, p) =>
+    n + p.certs.filter(c => {
+      if (c.status !== 'Passed' || !c.expiryDate) return false;
+      const d = daysUntil(c.expiryDate);
+      return d !== null && d >= 0 && d <= 90;
+    }).length, 0);
+
+  document.getElementById('stat-people').textContent = total;
+  document.getElementById('stat-certs').textContent = certsCount;
+  document.getElementById('stat-progress').textContent = inProgress;
+  document.getElementById('stat-expiring').textContent = expiring;
+}
+
+function mostRecentExamDate(p) {
+  let best = '';
+  p.certs.forEach(c => {
+    const d = c.passedDate || c.examDate || '';
+    if (d && d > best) best = d;
+  });
+  return best;
+}
+
+function renderPeople() {
+  const q = (document.getElementById('search-input').value || '').toLowerCase();
+  const f = state.peopleFilters;
+  const list = document.getElementById('people-list');
+  let filtered = state.people.filter(p => {
+    if (q) {
+      const hit = p.name.toLowerCase().includes(q)
+        || p.certs.some(c => c.name.toLowerCase().includes(q));
+      if (!hit) return false;
+    }
+    if (f.department && (p.department || '') !== f.department) return false;
+    if (f.vendor && !p.certs.some(c => c.vendor === f.vendor)) return false;
+    if (f.status && !p.certs.some(c => c.status === f.status)) return false;
+    return true;
+  });
+  if (f.sortBy === 'name') {
+    filtered.sort((a, b) => a.name.localeCompare(b.name));
+  } else if (f.sortBy === 'certs') {
+    filtered.sort((a, b) => b.certs.length - a.certs.length);
+  } else if (f.sortBy === 'recent') {
+    filtered.sort((a, b) => mostRecentExamDate(b).localeCompare(mostRecentExamDate(a)));
+  }
+
+  renderChips();
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="card text-center" style="color: var(--muted);">
+      ${state.people.length === 0 ? 'No people yet. Click <b>Add Person</b> to start.' : 'No matches.'}
+    </div>`;
+    return;
+  }
+
+  // Group by department
+  const groups = new Map();
+  filtered.forEach(p => {
+    const key = p.department || 'Unassigned';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
+  });
+  // Order: config.departments order first, then any extras, then "Unassigned" last
+  const order = [...(window.CONFIG.departments || [])];
+  const sortedKeys = [
+    ...order.filter(d => groups.has(d)),
+    ...[...groups.keys()].filter(k => !order.includes(k) && k !== 'Unassigned').sort(),
+    ...(groups.has('Unassigned') ? ['Unassigned'] : [])
+  ];
+
+  list.innerHTML = sortedKeys.map(dept => {
+    const people = groups.get(dept);
+    const certCount = people.reduce((n, x) => n + x.certs.length, 0);
+    return `
+      <section class="dept-group">
+        <div class="dept-header">
+          <h3>${escapeHtml(dept)}</h3>
+          <span class="dept-count">${people.length} ${people.length === 1 ? 'person' : 'people'} · ${certCount} certs</span>
+        </div>
+        <div class="space-y-3">
+          ${people.map(p => personCard(p)).join('')}
+        </div>
+      </section>
+    `;
+  }).join('');
+}
+
+function personCard(p) {
+  return `
+    <div class="card">
+      <div class="flex justify-between items-start mb-2">
+        <div>
+          <div class="text-lg font-semibold">${escapeHtml(p.name)}</div>
+          <div class="text-sm" style="color: var(--muted);">
+            ${escapeHtml(p.title || '—')} · ${escapeHtml(p.office || '—')}
+            ${p.manager ? ' · Manager: ' + escapeHtml(p.manager) : ''}
+            ${p.email ? ' · ' + escapeHtml(p.email) : ''}
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button class="text-sm px-3 py-1 rounded border" onclick="openPerson('${p.id}')">Edit</button>
+          <button class="text-sm px-3 py-1 rounded border" style="color:#991B1B;" onclick="deletePerson('${p.id}')">Delete</button>
+        </div>
+      </div>
+
+      <div class="mt-3">
+        <div class="flex justify-between items-center mb-2">
+          <div class="text-sm font-medium">Certifications (${p.certs.length})</div>
+          <button class="text-sm btn-accent px-3 py-1 rounded" onclick="openCert('${p.id}', null)">+ Add Cert</button>
+        </div>
+        ${p.certs.length === 0
+          ? '<div class="text-sm" style="color: var(--muted);">No certs yet.</div>'
+          : `<table class="w-full text-sm">
+              <thead>
+                <tr style="color: var(--muted); text-align: left;">
+                  <th class="py-1">Cert</th>
+                  <th class="py-1">Price</th>
+                  <th class="py-1">Vendor</th>
+                  <th class="py-1">Status</th>
+                  <th class="py-1">Date</th>
+                  <th class="py-1">Expires</th>
+                  <th class="py-1"></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${p.certs.map(c => rowCert(p, c)).join('')}
+              </tbody>
+            </table>`
+        }
+      </div>
+    </div>
+  `;
+}
+
+function rowCert(p, c) {
+  const dateCell = c.status === 'Passed' ? fmtDate(c.passedDate)
+    : (c.status === 'Booked' || c.status === 'Studying') ? fmtDate(c.examDate)
+    : '—';
+  const expiry = c.expiryDate ? fmtDate(c.expiryDate) : '—';
+  const d = c.status === 'Passed' ? daysUntil(c.expiryDate) : null;
+  const rowCls = d !== null && d < 0 ? 'expired-row' : (d !== null && d <= 90 ? 'warn-row' : '');
+  return `
+    <tr class="${rowCls}" style="border-top: 1px solid var(--border);">
+      <td class="py-2">${escapeHtml(c.name)}</td>
+      <td class="py-2">${fmtPrice(c.price)}</td>
+      <td class="py-2">${escapeHtml(c.vendor || '')}</td>
+      <td class="py-2"><span class="status-pill status-${c.status}">${c.status}</span></td>
+      <td class="py-2">${dateCell}</td>
+      <td class="py-2">${expiry}${d !== null && d >= 0 && d <= 90 ? ` <span style="color:#B45309;">(${d}d)</span>` : ''}${d !== null && d < 0 ? ' <span style="color:#991B1B;">(expired)</span>' : ''}</td>
+      <td class="py-2 text-right">
+        <button class="text-xs px-2 py-1 rounded border" onclick="openCert('${p.id}', '${c.id}')">Edit</button>
+        <button class="text-xs px-2 py-1 rounded border" style="color:#991B1B;" onclick="deleteCert('${p.id}', '${c.id}')">×</button>
+      </td>
+    </tr>
+  `;
+}
+
+function renderInProgress() {
+  const box = document.getElementById('progress-list');
+  const rows = [];
+  state.people.forEach(p => {
+    if (state.progressDept && (p.department || '') !== state.progressDept) return;
+    p.certs.filter(c => c.status === 'Booked' || c.status === 'Studying').forEach(c => {
+      rows.push({ p, c });
+    });
+  });
+  rows.sort((a, b) => (a.c.examDate || '9999').localeCompare(b.c.examDate || '9999'));
+
+  if (rows.length === 0) {
+    box.innerHTML = `<div class="card text-center" style="color: var(--muted);">Nobody is booked or studying right now.</div>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="card">
+      <table class="w-full text-sm">
+        <thead>
+          <tr style="color: var(--muted); text-align: left;">
+            <th class="py-2">Person</th>
+            <th class="py-2">Cert</th>
+            <th class="py-2">Vendor</th>
+            <th class="py-2">Status</th>
+            <th class="py-2">Exam / Target Date</th>
+            <th class="py-2">Department</th>
+            <th class="py-2">Office</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(({ p, c }) => {
+            const d = daysUntil(c.examDate);
+            const dateTxt = c.examDate
+              ? `${fmtDate(c.examDate)}${d !== null && d >= 0 ? ` <span style="color: var(--muted);">(in ${d}d)</span>` : ''}${d !== null && d < 0 ? ` <span style="color:#991B1B;">(${-d}d ago)</span>` : ''}`
+              : '<span style="color: var(--muted);">not set</span>';
+            return `
+              <tr style="border-top: 1px solid var(--border);">
+                <td class="py-2 font-medium">${escapeHtml(p.name)}</td>
+                <td class="py-2">${escapeHtml(c.name)}</td>
+                <td class="py-2">${escapeHtml(c.vendor || '')}</td>
+                <td class="py-2"><span class="status-pill status-${c.status}">${c.status}</span></td>
+                <td class="py-2">${dateTxt}</td>
+                <td class="py-2">${escapeHtml(p.department || '—')}</td>
+                <td class="py-2">${escapeHtml(p.office || '—')}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderExpiring() {
+  const box = document.getElementById('expiring-list');
+  const rows = [];
+  state.people.forEach(p => {
+    if (state.expiringDept && (p.department || '') !== state.expiringDept) return;
+    p.certs.forEach(c => {
+      if (c.status !== 'Passed' || !c.expiryDate) return;
+      const d = daysUntil(c.expiryDate);
+      if (d === null) return;
+      if (d <= 90) rows.push({ p, c, days: d });
+    });
+  });
+  rows.sort((a, b) => a.days - b.days);
+
+  if (rows.length === 0) {
+    box.innerHTML = `<div class="card text-center" style="color: var(--muted);">No certs expiring in the next 90 days.</div>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="card">
+      <table class="w-full text-sm">
+        <thead>
+          <tr style="color: var(--muted); text-align: left;">
+            <th class="py-2">Person</th>
+            <th class="py-2">Cert</th>
+            <th class="py-2">Vendor</th>
+            <th class="py-2">Expiry</th>
+            <th class="py-2">Days</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(({ p, c, days }) => `
+            <tr class="${days < 0 ? 'expired-row' : 'warn-row'}" style="border-top: 1px solid var(--border);">
+              <td class="py-2 font-medium">${escapeHtml(p.name)}</td>
+              <td class="py-2">${escapeHtml(c.name)}</td>
+              <td class="py-2">${escapeHtml(c.vendor || '')}</td>
+              <td class="py-2">${fmtDate(c.expiryDate)}</td>
+              <td class="py-2">${days < 0 ? `<span style="color:#991B1B;">expired ${-days}d ago</span>` : `${days}d`}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+// ---------- Skill gaps ----------
+function recommendationsFor(p) {
+  const paths = window.CONFIG.skillPaths || {};
+  const baselines = window.CONFIG.departmentBaselines || {};
+  const passed = new Set(p.certs.filter(c => c.status === 'Passed').map(c => c.name));
+  const inFlight = new Set(p.certs.filter(c => c.status === 'Booked' || c.status === 'Studying').map(c => c.name));
+  const recs = new Map(); // cert name → reason
+
+  // Suggestions from certs they've passed
+  passed.forEach(name => {
+    (paths[name] || []).forEach(next => {
+      if (passed.has(next) || inFlight.has(next)) return;
+      if (!recs.has(next)) recs.set(next, `Next step after ${name}`);
+    });
+  });
+
+  // Department baselines
+  const baseline = baselines[p.department] || [];
+  baseline.forEach(name => {
+    if (passed.has(name) || inFlight.has(name)) return;
+    if (!recs.has(name)) recs.set(name, `${p.department} baseline`);
+  });
+
+  return [...recs.entries()].map(([name, reason]) => ({
+    name, reason, vendor: vendorOf(name) || ''
+  }));
+}
+
+function renderSkills() {
+  const box = document.getElementById('skills-list');
+  if (!box) return;
+  const rows = state.people
+    .filter(p => !state.skillsDept || (p.department || '') === state.skillsDept)
+    .map(p => ({ p, recs: recommendationsFor(p) }));
+
+  if (rows.length === 0) {
+    box.innerHTML = `<div class="card text-center" style="color: var(--muted);">No people match the filter.</div>`;
+    return;
+  }
+
+  // Group by department
+  const groups = new Map();
+  rows.forEach(r => {
+    const key = r.p.department || 'Unassigned';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  });
+  const order = [...(window.CONFIG.departments || [])];
+  const sortedKeys = [
+    ...order.filter(d => groups.has(d)),
+    ...[...groups.keys()].filter(k => !order.includes(k) && k !== 'Unassigned').sort(),
+    ...(groups.has('Unassigned') ? ['Unassigned'] : [])
+  ];
+
+  box.innerHTML = sortedKeys.map(dept => {
+    const items = groups.get(dept);
+    return `
+      <section class="dept-group">
+        <div class="dept-header">
+          <h3>${escapeHtml(dept)}</h3>
+          <span class="dept-count">${items.length} ${items.length === 1 ? 'person' : 'people'}</span>
+        </div>
+        <div class="space-y-3">
+          ${items.map(({ p, recs }) => `
+            <div class="card">
+              <div class="text-lg font-semibold">${escapeHtml(p.name)}</div>
+              <div class="text-sm" style="color: var(--muted);">
+                ${escapeHtml(p.title || '—')} · ${p.certs.filter(c => c.status === 'Passed').length} passed
+              </div>
+              ${recs.length === 0
+                ? '<div class="text-sm mt-2" style="color: var(--muted);">No recommendations — baseline met and no onward path configured.</div>'
+                : `<table class="w-full text-sm mt-3">
+                    <thead>
+                      <tr style="color: var(--muted); text-align: left;">
+                        <th class="py-1">Recommended cert</th>
+                        <th class="py-1">Vendor</th>
+                        <th class="py-1">Why</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${recs.map(r => `
+                        <tr style="border-top: 1px solid var(--border);">
+                          <td class="py-2 font-medium">${escapeHtml(r.name)}</td>
+                          <td class="py-2">${escapeHtml(r.vendor)}</td>
+                          <td class="py-2" style="color: var(--muted);">${escapeHtml(r.reason)}</td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>`
+              }
+            </div>
+          `).join('')}
+        </div>
+      </section>
+    `;
+  }).join('');
+}
+
+// ---------- Person modal ----------
+function openPerson(id) {
+  state.editingPersonId = id;
+  const p = id ? state.people.find(x => x.id === id) : { name: '', title: '', office: '', department: '', manager: '', email: '', kpi: defaultKpi() };
+  const kpi = p.kpi || defaultKpi();
+  const managers = window.CONFIG.managers || [];
+  const titles = window.CONFIG.titles || [];
+  const offices = window.CONFIG.offices || [];
+  const departments = window.CONFIG.departments || [];
+  document.getElementById('modal-root').innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-semibold">${id ? 'Edit' : 'Add'} Person</h2>
+          <button onclick="closeModal()" class="text-xl" style="color: var(--muted);">×</button>
+        </div>
+        <div class="space-y-3">
+          <div><label>Name</label><input class="input" id="p-name" value="${escapeAttr(p.name)}" placeholder="Full name"></div>
+          <div><label>Department</label>
+            <select class="select" id="p-department">
+              <option value="">—</option>
+              ${departments.map(d => `<option ${d === p.department ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
+            </select>
+          </div>
+          <div><label>Title</label>
+            <select class="select" id="p-title">
+              <option value="">—</option>
+              ${titles.map(t => `<option ${t === p.title ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+            </select>
+          </div>
+          <div><label>Office</label>
+            <select class="select" id="p-office">
+              <option value="">—</option>
+              ${offices.map(o => `<option ${o === p.office ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
+            </select>
+          </div>
+          <div><label>Manager</label>
+            <select class="select" id="p-manager">
+              <option value="">—</option>
+              ${managers.map(m => `<option ${m === p.manager ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('')}
+            </select>
+          </div>
+          <div><label>Email (optional)</label><input class="input" id="p-email" value="${escapeAttr(p.email || '')}" placeholder="name@logicalis.com"></div>
+
+          <div style="border-top: 1px solid var(--border); padding-top: 12px; margin-top: 8px;">
+            <div class="text-sm font-medium mb-2">KPI</div>
+            <div class="grid grid-cols-3 gap-2">
+              <div><label>Target certs</label><input class="input" type="number" min="0" id="p-kpi-target" value="${kpi.target}"></div>
+              <div><label>Cycle start</label><input class="input" type="date" id="p-kpi-start" value="${kpi.startDate}"></div>
+              <div><label>Deadline</label><input class="input" type="date" id="p-kpi-deadline" value="${kpi.deadline}"></div>
+            </div>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 mt-6">
+          <button class="px-4 py-2 rounded border" onclick="closeModal()">Cancel</button>
+          <button class="px-4 py-2 rounded btn-accent" onclick="savePerson()">Save</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function markInvalid(id, invalid) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('invalid', !!invalid);
+}
+
+function savePerson() {
+  const nameEl = document.getElementById('p-name');
+  const emailEl = document.getElementById('p-email');
+  const name = nameEl.value.trim();
+  const email = emailEl.value.trim();
+  let bad = false;
+  markInvalid('p-name', !name);
+  if (!name) bad = true;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    markInvalid('p-email', true); bad = true;
+  } else {
+    markInvalid('p-email', false);
+  }
+  if (bad) { toast('Check the highlighted fields.', 'error', 'Cannot save'); return; }
+
+  const data = {
+    name,
+    department: document.getElementById('p-department').value,
+    title: document.getElementById('p-title').value,
+    office: document.getElementById('p-office').value,
+    manager: document.getElementById('p-manager').value,
+    email,
+    kpi: {
+      target: Math.max(0, +document.getElementById('p-kpi-target').value || 0),
+      startDate: document.getElementById('p-kpi-start').value,
+      deadline: document.getElementById('p-kpi-deadline').value
+    }
+  };
+  const isEdit = !!state.editingPersonId;
+  if (isEdit) {
+    const p = state.people.find(x => x.id === state.editingPersonId);
+    Object.assign(p, data);
+  } else {
+    state.people.push({ id: uid(), ...data, certs: [] });
+  }
+  save();
+  closeModal();
+  render();
+  toast(`${name} ${isEdit ? 'updated' : 'added'}.`, 'ok', 'Saved');
+}
+
+function deletePerson(id) {
+  const p = state.people.find(x => x.id === id);
+  if (!p) return;
+  if (!confirm(`Delete ${p.name}? This removes all their certs too.`)) return;
+  state.people = state.people.filter(x => x.id !== id);
+  save();
+  render();
+  toast(`${p.name} removed.`, 'warn', 'Deleted');
+}
+
+// ---------- Cert modal ----------
+function openCert(personId, certId) {
+  state.editingCert = { personId, certId };
+  const p = state.people.find(x => x.id === personId);
+  const c = certId ? p.certs.find(x => x.id === certId) : {
+    name: '', vendor: '', status: 'Studying',
+    passedDate: '', expiryDate: '', examDate: '', notes: '', price: ''
+  };
+  const catalog = window.CONFIG.certs || [];
+  const statuses = window.CONFIG.statuses || [];
+  document.getElementById('modal-root').innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-semibold">${certId ? 'Edit' : 'Add'} Cert — ${escapeHtml(p.name)}</h2>
+          <button onclick="closeModal()" class="text-xl" style="color: var(--muted);">×</button>
+        </div>
+        <div class="space-y-3">
+          <div>
+            <label>Cert</label>
+            <select class="select" id="c-name" onchange="onCertNameChange()">
+              <option value="">— Select —</option>
+              ${catalog.map(x => `<option value="${escapeAttr(x.name)}" data-vendor="${escapeAttr(x.vendor)}" ${x.name === c.name ? 'selected' : ''}>${escapeHtml(x.name)} (${escapeHtml(x.vendor)})</option>`).join('')}
+              <option value="__custom__">+ Custom…</option>
+            </select>
+          </div>
+          <div id="c-custom-wrap" style="display:${c.name && !catalog.find(x => x.name === c.name) ? 'block' : 'none'};">
+            <label>Custom cert name</label>
+            <input class="input" id="c-custom-name" value="${escapeAttr(c.name || '')}">
+            <label class="mt-2">Vendor</label>
+            <select class="select" id="c-custom-vendor">
+              ${(window.CONFIG.vendors || []).map(v => `<option ${v === c.vendor ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label>Status</label>
+            <select class="select" id="c-status" onchange="onStatusChange()">
+              ${statuses.map(s => `<option ${s === c.status ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
+            </select>
+          </div>
+          <div id="c-passed-wrap" style="display:${c.status === 'Passed' ? 'block' : 'none'};">
+            <label>Passed date</label>
+            <input class="input" type="date" id="c-passed" value="${c.passedDate || ''}">
+            <label class="mt-2">Expiry date</label>
+            <input class="input" type="date" id="c-expiry" value="${c.expiryDate || ''}">
+          </div>
+          <div id="c-exam-wrap" style="display:${c.status === 'Booked' || c.status === 'Studying' ? 'block' : 'none'};">
+            <label>Exam / target date</label>
+            <input class="input" type="date" id="c-exam" value="${c.examDate || ''}">
+          </div>
+          <div>
+            <label>Price (optional)</label>
+            <input class="input" type="number" step="0.01" min="0" id="c-price" value="${escapeAttr(c.price != null ? String(c.price) : '')}">
+          </div>
+          <div>
+            <label>Notes (optional)</label>
+            <input class="input" id="c-notes" value="${escapeAttr(c.notes || '')}">
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 mt-6">
+          <button class="px-4 py-2 rounded border" onclick="closeModal()">Cancel</button>
+          <button class="px-4 py-2 rounded btn-accent" onclick="saveCert()">Save</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function onCertNameChange() {
+  const sel = document.getElementById('c-name');
+  const wrap = document.getElementById('c-custom-wrap');
+  wrap.style.display = sel.value === '__custom__' ? 'block' : 'none';
+}
+
+function onStatusChange() {
+  const s = document.getElementById('c-status').value;
+  document.getElementById('c-passed-wrap').style.display = s === 'Passed' ? 'block' : 'none';
+  document.getElementById('c-exam-wrap').style.display = (s === 'Booked' || s === 'Studying') ? 'block' : 'none';
+}
+
+function saveCert() {
+  const { personId, certId } = state.editingCert;
+  const p = state.people.find(x => x.id === personId);
+  const sel = document.getElementById('c-name');
+  let name, vendor;
+  markInvalid('c-name', false);
+  markInvalid('c-custom-name', false);
+  if (sel.value === '__custom__') {
+    name = document.getElementById('c-custom-name').value.trim();
+    vendor = document.getElementById('c-custom-vendor').value;
+    if (!name) { markInvalid('c-custom-name', true); toast('Custom cert name required.', 'error', 'Cannot save'); return; }
+  } else if (sel.value) {
+    name = sel.value;
+    vendor = sel.options[sel.selectedIndex].dataset.vendor || '';
+  } else {
+    markInvalid('c-name', true); toast('Pick a cert from the list.', 'error', 'Cannot save'); return;
+  }
+  const status = document.getElementById('c-status').value;
+  const passedDate = document.getElementById('c-passed')?.value || '';
+  const examDate = document.getElementById('c-exam')?.value || '';
+  if (status === 'Passed' && !passedDate) {
+    toast('Add the date this cert was passed.', 'error', 'Cannot save');
+    return;
+  }
+  const data = {
+    name, vendor, status, passedDate, examDate,
+    expiryDate: document.getElementById('c-expiry')?.value || '',
+    notes: document.getElementById('c-notes').value.trim(),
+    price: document.getElementById('c-price').value.trim()
+  };
+  const isEdit = !!certId;
+  if (isEdit) {
+    const c = p.certs.find(x => x.id === certId);
+    Object.assign(c, data);
+  } else {
+    p.certs.push({ id: uid(), ...data });
+  }
+  save();
+  closeModal();
+  render();
+  toast(`${name} ${isEdit ? 'updated' : 'added'} for ${p.name}.`, 'ok', 'Saved');
+}
+
+function deleteCert(personId, certId) {
+  const p = state.people.find(x => x.id === personId);
+  if (!p) return;
+  const c = p.certs.find(x => x.id === certId);
+  if (!confirm(`Remove ${c.name}?`)) return;
+  p.certs = p.certs.filter(x => x.id !== certId);
+  save();
+  render();
+  toast(`${c.name} removed from ${p.name}.`, 'warn', 'Deleted');
+}
+
+function closeModal() {
+  document.getElementById('modal-root').innerHTML = '';
+  state.editingPersonId = null;
+  state.editingCert = null;
+}
+
+// ---------- Export / Import ----------
+function downloadJson(filename, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportData() {
+  downloadJson(`skillcentre-${today()}.json`, state.people);
+  toast('JSON exported.', 'ok', 'Download started');
+}
+
+function autoBackup(reason) {
+  if (!state.people.length) return;
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  downloadJson(`skillcentre-backup-${stamp}.json`, state.people);
+  toast(`Current data saved as backup before ${reason}.`, 'info', 'Backup downloaded');
+}
+
+// ---------- Excel import ----------
+// Header aliases — normalised key → list of accepted header spellings.
+const HEADER_ALIASES = {
+  name:       ['name', 'fullname', 'employee', 'employeename', 'engineer', 'person'],
+  title:      ['title', 'role', 'jobtitle', 'position'],
+  department: ['department', 'dept', 'team', 'practice', 'division', 'unit'],
+  manager:    ['manager', 'linemanager', 'reportsto', 'supervisor', 'lead'],
+  office:     ['office', 'location', 'branch', 'site'],
+  email:      ['email', 'emailaddress', 'mail'],
+  cert:       ['cert', 'certification', 'certname', 'exam', 'examname', 'course'],
+  vendor:     ['vendor', 'provider', 'brand'],
+  status:     ['status', 'state', 'progress'],
+  passedDate: ['passed', 'passdate', 'datepassed', 'passeddate', 'completed', 'completeddate', 'dateachieved', 'achieved'],
+  expiryDate: ['expiry', 'expires', 'expirydate', 'expirationdate', 'expiration', 'renewalby', 'valid until', 'validuntil'],
+  examDate:   ['examdate', 'targetdate', 'scheduleddate', 'bookeddate', 'bookingdate', 'plannedexamdate', 'exampdate'],
+  notes:      ['notes', 'comment', 'comments', 'remarks'],
+  price:      ['price', 'cost', 'fee', 'examfee', 'amount']
+};
+
+function normHeader(h) {
+  return String(h ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function buildColumnMap(headers) {
+  const map = {}; // field → header string
+  const norm = headers.map(normHeader);
+  Object.entries(HEADER_ALIASES).forEach(([field, aliases]) => {
+    for (const alias of aliases) {
+      const i = norm.indexOf(alias);
+      if (i !== -1) { map[field] = headers[i]; return; }
+    }
+  });
+  return map;
+}
+
+function toISODate(v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (v instanceof Date && !isNaN(v)) return v.toISOString().slice(0, 10);
+  if (typeof v === 'number') {
+    // Excel serial date
+    const d = new Date(Math.round((v - 25569) * 86400 * 1000));
+    if (!isNaN(d)) return d.toISOString().slice(0, 10);
+  }
+  const d = new Date(v);
+  if (!isNaN(d)) return d.toISOString().slice(0, 10);
+  return '';
+}
+
+function normaliseStatus(raw) {
+  const statuses = window.CONFIG.statuses || [];
+  if (!raw) return 'Studying';
+  const s = String(raw).trim().toLowerCase();
+  const hit = statuses.find(x => x.toLowerCase() === s);
+  if (hit) return hit;
+  // common synonyms
+  if (/pass|complete|achiev/.test(s)) return 'Passed';
+  if (/book|schedul/.test(s)) return 'Booked';
+  if (/stud|prep|progress/.test(s)) return 'Studying';
+  if (/fail/.test(s)) return 'Failed';
+  if (/expir|laps/.test(s)) return 'Expired';
+  return statuses[0] || 'Studying';
+}
+
+function importExcel(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  if (typeof XLSX === 'undefined') {
+    toast('Excel library failed to load. Check connection and refresh.', 'error');
+    ev.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false, dateNF: 'yyyy-mm-dd' });
+      if (rows.length === 0) { toast('Sheet is empty.', 'warn'); return; }
+
+      const headers = Object.keys(rows[0]);
+      const cols = buildColumnMap(headers);
+
+      if (!cols.name) {
+        toast('Expected a Name/Full Name/Employee column. Found: ' + headers.join(', '), 'error', 'No name column');
+        return;
+      }
+
+      // Group rows by person name
+      const byName = new Map();
+      let certRows = 0;
+      rows.forEach(r => {
+        const name = String(r[cols.name] || '').trim();
+        if (!name) return;
+        if (!byName.has(name)) {
+          byName.set(name, {
+            id: uid(),
+            name,
+            title:      cols.title      ? String(r[cols.title]      || '').trim() : '',
+            department: cols.department ? String(r[cols.department] || '').trim() : '',
+            manager:    cols.manager    ? String(r[cols.manager]    || '').trim() : '',
+            office:     cols.office     ? String(r[cols.office]     || '').trim() : '',
+            email:  cols.email  ? String(r[cols.email]  || '').trim() : '',
+            certs: []
+          });
+        }
+        const certName = cols.cert ? String(r[cols.cert] || '').trim() : '';
+        if (certName) {
+          const person = byName.get(name);
+          const vendorFromSheet = cols.vendor ? String(r[cols.vendor] || '').trim() : '';
+          person.certs.push({
+            id: uid(),
+            name: certName,
+            vendor: vendorFromSheet || vendorOf(certName) || '',
+            status: normaliseStatus(cols.status ? r[cols.status] : ''),
+            passedDate: cols.passedDate ? toISODate(r[cols.passedDate]) : '',
+            expiryDate: cols.expiryDate ? toISODate(r[cols.expiryDate]) : '',
+            examDate:   cols.examDate   ? toISODate(r[cols.examDate])   : '',
+            notes:      cols.notes      ? String(r[cols.notes] || '').trim() : '',
+            price:      cols.price      ? String(r[cols.price] || '').trim() : ''
+          });
+          certRows++;
+        }
+      });
+
+      const people = [...byName.values()];
+      const mappedFields = Object.keys(cols).join(', ');
+      const msg = `Detected columns: ${mappedFields}\n\nFound ${people.length} people and ${certRows} certs.\n\nReplace current data with this? (A backup of your current data will download first.)`;
+      if (!confirm(msg)) return;
+
+      autoBackup('Excel import');
+      state.people = people;
+      save();
+      render();
+      toast(`${people.length} people, ${certRows} certs imported.`, 'ok', 'Import complete');
+    } catch (err) {
+      console.error(err);
+      toast(err.message, 'error', 'Excel import failed');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+  ev.target.value = '';
+}
+
+function importData(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data)) throw new Error('Expected an array of people');
+      if (!confirm(`Import ${data.length} people? This replaces current data. (A backup will download first.)`)) return;
+      autoBackup('JSON import');
+      state.people = data;
+      save();
+      render();
+      toast(`${data.length} people imported.`, 'ok', 'Import complete');
+    } catch (err) {
+      toast(err.message, 'error', 'JSON import failed');
+    }
+  };
+  reader.readAsText(file);
+  ev.target.value = '';
+}
+
+// ---------- Escaping ----------
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+// ---------- Filters & chips ----------
+function populateFilterSelects() {
+  const depts = window.CONFIG.departments || [];
+  const vendors = window.CONFIG.vendors || [];
+  const statuses = window.CONFIG.statuses || [];
+  const fillSelect = (id, items, placeholder, selected) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = `<option value="">${placeholder}</option>` +
+      items.map(x => `<option value="${escapeAttr(x)}" ${x === selected ? 'selected' : ''}>${escapeHtml(x)}</option>`).join('');
+  };
+  fillSelect('filter-department',   depts,    'All departments', state.peopleFilters.department);
+  fillSelect('filter-vendor',       vendors,  'All vendors',     state.peopleFilters.vendor);
+  fillSelect('filter-status',       statuses, 'All statuses',    state.peopleFilters.status);
+  fillSelect('progress-dept-filter',depts,    'All departments', state.progressDept);
+  fillSelect('expiring-dept-filter',depts,    'All departments', state.expiringDept);
+  fillSelect('skills-dept-filter',  depts,    'All departments', state.skillsDept);
+  fillSelect('kpi-dept-filter',     depts,    'All departments', state.kpiFilters.department);
+  const sortSel = document.getElementById('sort-by');
+  if (sortSel) sortSel.value = state.peopleFilters.sortBy;
+}
+
+function renderChips() {
+  const box = document.getElementById('active-chips');
+  if (!box) return;
+  const f = state.peopleFilters;
+  const chips = [];
+  if (f.department) chips.push({ key: 'department', label: 'Dept: ' + f.department });
+  if (f.vendor)     chips.push({ key: 'vendor',     label: 'Vendor: ' + f.vendor });
+  if (f.status)     chips.push({ key: 'status',     label: 'Status: ' + f.status });
+  box.innerHTML = chips.map(c =>
+    `<span class="chip">${escapeHtml(c.label)}<button onclick="clearFilter('${c.key}')">×</button></span>`
+  ).join('');
+}
+
+function clearFilter(key) {
+  state.peopleFilters[key] = '';
+  populateFilterSelects();
+  render();
+}
+
+function clearAllFilters() {
+  state.peopleFilters = { department: '', vendor: '', status: '', sortBy: 'name' };
+  document.getElementById('search-input').value = '';
+  populateFilterSelects();
+  render();
+}
+
+// ---------- Excel export ----------
+function exportExcel() {
+  if (typeof XLSX === 'undefined') { toast('Excel library not loaded. Check connection and refresh.', 'error'); return; }
+  const rows = [];
+  state.people.forEach(p => {
+    if (p.certs.length === 0) {
+      rows.push({
+        Name: p.name, Department: p.department || '', Manager: p.manager || '', Title: p.title || '',
+        Office: p.office || '', Email: p.email || '',
+        Cert: '', Price: '', Vendor: '', Status: '',
+        'Passed Date': '', 'Expiry Date': '', 'Exam Date': '', Notes: ''
+      });
+    } else {
+      p.certs.forEach(c => {
+        rows.push({
+          Name: p.name, Department: p.department || '', Manager: p.manager || '', Title: p.title || '',
+          Office: p.office || '', Email: p.email || '',
+          Cert: c.name, Price: c.price || '', Vendor: c.vendor || '', Status: c.status,
+          'Passed Date': c.passedDate || '', 'Expiry Date': c.expiryDate || '',
+          'Exam Date': c.examDate || '', Notes: c.notes || ''
+        });
+      });
+    }
+  });
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [
+    {wch:22},{wch:22},{wch:22},{wch:24},{wch:16},{wch:28},
+    {wch:22},{wch:10},{wch:18},{wch:12},{wch:12},{wch:12},{wch:12},{wch:30}
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'SkillCentre');
+  XLSX.writeFile(wb, `skillcentre-${today()}.xlsx`);
+  toast('Excel exported.', 'ok', 'Download started');
+}
+
+// ---------- Boot ----------
+function switchTab(name) {
+  state.activeTab = name;
+  render();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  load();
+  populateFilterSelects();
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.addEventListener('click', () => switchTab(b.dataset.tab));
+  });
+  document.getElementById('search-input').addEventListener('input', renderPeople);
+  document.getElementById('filter-department').addEventListener('change', e => { state.peopleFilters.department = e.target.value; render(); });
+  document.getElementById('filter-vendor').addEventListener('change', e => { state.peopleFilters.vendor = e.target.value; render(); });
+  document.getElementById('filter-status').addEventListener('change', e => { state.peopleFilters.status = e.target.value; render(); });
+  document.getElementById('sort-by').addEventListener('change', e => { state.peopleFilters.sortBy = e.target.value; render(); });
+  document.getElementById('clear-filters').addEventListener('click', clearAllFilters);
+  document.getElementById('progress-dept-filter').addEventListener('change', e => { state.progressDept = e.target.value; render(); });
+  document.getElementById('expiring-dept-filter').addEventListener('change', e => { state.expiringDept = e.target.value; render(); });
+  document.getElementById('skills-dept-filter').addEventListener('change', e => { state.skillsDept = e.target.value; render(); });
+  document.getElementById('kpi-dept-filter').addEventListener('change', e => { state.kpiFilters.department = e.target.value; render(); });
+  document.getElementById('kpi-status-filter').addEventListener('change', e => { state.kpiFilters.status = e.target.value; render(); });
+  document.getElementById('add-person-btn').addEventListener('click', () => openPerson(null));
+  document.getElementById('export-btn').addEventListener('click', exportData);
+  document.getElementById('export-xlsx-btn').addEventListener('click', exportExcel);
+  document.getElementById('print-btn').addEventListener('click', () => window.print());
+  document.getElementById('import-input').addEventListener('change', importData);
+  document.getElementById('import-excel-input').addEventListener('change', importExcel);
+  render();
+});

@@ -1,0 +1,105 @@
+window.CONFIG = {
+  vendors: [
+    "Cisco",
+    "Microsoft Azure",
+    "AWS",
+    "Fortinet",
+    "VMware",
+    "Palo Alto",
+    "Huawei",
+    "Oracle",
+    "Juniper",
+    "Other"
+  ],
+
+  managers: [
+    "Tanya"
+  ],
+
+  departments: [
+    "Networks",
+    "Cloud & Platforms",
+    "Security",
+    "End User Computing",
+    "Service Desk",
+    "Automation",
+    "Marketing & Sales",
+    "Governance, Risk & Compliance",
+    "Operations"
+  ],
+
+  offices: [
+    "Sandton",
+    "Plattekloof",
+    "Durban",
+    "Harmony",
+    "Remote"
+  ],
+
+  titles: [
+    "Automation Engineer",
+    "Network Engineer",
+    "Senior Network Engineer",
+    "Desktop Support Engineer",
+    "Governance, Risk and Compliance Engineer",
+    "Security Engineer",
+    "Platform and Compute Engineer",
+    "Endpoint Protection Engineer",
+    "Service Desk Agent",
+    "Solutions Architect",
+    "Service Desk Engineer"
+  ],
+
+  // These drive the "In Progress" view. Keep "Booked" and "Studying" in the list
+  // or the In Progress tab will be empty.
+  statuses: [
+    "Passed",
+    "Booked",
+    "Rebooked",
+    "Studying",
+    "Failed",
+    "Expired"
+  ],
+
+  // Catalog of certs people can be assigned. Vendor must match one from "vendors" above.
+  certs: [
+    { name: "CCNA",            vendor: "Cisco" },
+    { name: "CCNP Enterprise", vendor: "Cisco" },
+    { name: "CCIE Enterprise", vendor: "Cisco" },
+    { name: "AZ-104",          vendor: "Microsoft Azure" },
+    { name: "AZ-900",          vendor: "Microsoft Azure" },
+    { name: "AZ-305",          vendor: "Microsoft Azure" },
+    { name: "SC-900",          vendor: "Microsoft Azure" },
+    { name: "SC-500",          vendor: "Microsoft Azure" },
+    { name: "AWS SAA-C03",     vendor: "AWS" },
+    { name: "NSE 4",           vendor: "Fortinet" },
+    { name: "NSE 6",           vendor: "Fortinet" },
+    { name: "NSE 7",           vendor: "Fortinet" },
+    { name: "VCP-DCV",         vendor: "VMware" },
+    { name: "Commvault Certified Engineer", vendor: "Commvault" },
+    { name: "PCNSA",           vendor: "Palo Alto" }
+  ],
+
+  // Next-cert recommendations: holding the key suggests the listed certs.
+  skillPaths: {
+    "CCNA":            ["CCNP Enterprise"],
+    "CCNP Enterprise": ["CCIE Enterprise"],
+    "AZ-900":          ["AZ-104", "SC-900"],
+    "AZ-104":          ["AZ-305"],
+    "SC-900":          ["SC-500"],
+    "NSE 4":           ["NSE 6"],
+    "NSE 6":           ["NSE 7"]
+  },
+
+  // Baseline certs expected for each department — recommended if the person
+  // doesn't already hold or isn't working on them.
+  departmentBaselines: {
+    "Networks":                      ["CCNA"],
+    "Cloud & Platforms":             ["AZ-900", "AZ-104"],
+    "Security":                      ["SC-900", "NSE 4"],
+    "End User Computing":            ["AZ-900"],
+    "Service Desk":                  ["AZ-900"],
+    "Automation":                    ["AZ-900"],
+    "Governance, Risk & Compliance": ["SC-900"]
+  }
+};

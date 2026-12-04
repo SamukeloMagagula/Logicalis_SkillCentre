@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Logicalis SkillCentre</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+      <div class="brand">
+        <img src="image.png" alt="Logicalis" class="brand-logo">
+        <div>
+          <div class="text-lg font-semibold">Logicalis SkillCentre</div>
+          <div class="text-xs">Certifications & skill tracking</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="print-btn" class="text-sm px-3 py-2 rounded border">Print</button>
+        <button id="export-xlsx-btn" class="text-sm px-3 py-2 rounded border">Export Excel</button>
+        <button id="export-btn" class="text-sm px-3 py-2 rounded border">Export JSON</button>
+        <label class="text-sm px-3 py-2 rounded border cursor-pointer">
+          Import JSON
+          <input id="import-input" type="file" accept="application/json" style="display:none;">
+        </label>
+        <label class="text-sm px-3 py-2 rounded border cursor-pointer">
+          Import Excel
+          <input id="import-excel-input" type="file" accept=".xlsx,.xls,.csv" style="display:none;">
+        </label>
+        <button id="add-person-btn" class="text-sm btn-accent px-3 py-2 rounded font-medium">+ Add Person</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Summary tiles -->
+  <section class="max-w-7xl mx-auto px-6 pt-6">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="card">
+        <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">People</div>
+        <div class="text-3xl font-semibold mt-1" id="stat-people">0</div>
+      </div>
+      <div class="card">
+        <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">Total certs</div>
+        <div class="text-3xl font-semibold mt-1" id="stat-certs">0</div>
+      </div>
+      <div class="card">
+        <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">In progress</div>
+        <div class="text-3xl font-semibold mt-1" style="color: var(--accent);" id="stat-progress">0</div>
+      </div>
+      <div class="card">
+        <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">Expiring (90d)</div>
+        <div class="text-3xl font-semibold mt-1" style="color: var(--accent);" id="stat-expiring">0</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tabs -->
+  <nav class="max-w-7xl mx-auto px-6 mt-6" style="border-bottom: 1px solid var(--border);">
+    <div class="flex gap-2">
+      <button class="tab-btn active" data-tab="overview">Overview</button>
+      <button class="tab-btn" data-tab="people">People</button>
+      <button class="tab-btn" data-tab="progress">In Progress</button>
+      <button class="tab-btn" data-tab="expiring">Expiring Soon</button>
+      <button class="tab-btn" data-tab="kpis">KPIs</button>
+      <button class="tab-btn" data-tab="skills">Skill Gaps</button>
+    </div>
+  </nav>
+
+  <!-- Panels -->
+  <main class="max-w-7xl mx-auto px-6 py-6">
+
+    <section class="tab-panel" data-tab="overview">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="chart-card">
+          <h4>Certs by Vendor</h4>
+          <div class="chart-wrap"><canvas id="chart-vendor"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h4>Certs by Department</h4>
+          <div class="chart-wrap"><canvas id="chart-department"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h4>KPI Status</h4>
+          <div class="chart-wrap"><canvas id="chart-kpi"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h4>Cert Status Breakdown</h4>
+          <div class="chart-wrap"><canvas id="chart-status"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" data-tab="people" style="display:none;">
+      <div class="filter-bar">
+        <input id="search-input" class="input" placeholder="Search by name or cert…" style="max-width: 320px;">
+        <select class="select filter-select" id="filter-department"><option value="">All departments</option></select>
+        <select class="select filter-select" id="filter-vendor"><option value="">All vendors</option></select>
+        <select class="select filter-select" id="filter-status"><option value="">All statuses</option></select>
+        <select class="select filter-select" id="sort-by">
+          <option value="name">Sort: Name</option>
+          <option value="certs">Sort: # of certs</option>
+          <option value="recent">Sort: Most-recent exam</option>
+        </select>
+        <button id="clear-filters" class="text-sm px-3 py-2 rounded border">Clear</button>
+      </div>
+      <div id="active-chips" class="chips"></div>
+      <div id="people-list" class="space-y-4"></div>
+    </section>
+
+    <section class="tab-panel" data-tab="skills" style="display:none;">
+      <div class="filter-bar">
+        <select class="select filter-select" id="skills-dept-filter"><option value="">All departments</option></select>
+      </div>
+      <div id="skills-list"></div>
+    </section>
+
+    <section class="tab-panel" data-tab="progress" style="display:none;">
+      <div class="filter-bar">
+        <select class="select filter-select" id="progress-dept-filter"><option value="">All departments</option></select>
+      </div>
+      <div id="progress-list"></div>
+    </section>
+
+    <section class="tab-panel" data-tab="kpis" style="display:none;">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+        <div class="card">
+          <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">Achieved</div>
+          <div class="text-3xl font-semibold mt-1" id="kpi-stat-achieved">0</div>
+        </div>
+        <div class="card">
+          <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">On Track</div>
+          <div class="text-3xl font-semibold mt-1" id="kpi-stat-ontrack">0</div>
+        </div>
+        <div class="card">
+          <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">At Risk</div>
+          <div class="text-3xl font-semibold mt-1" style="color: var(--accent);" id="kpi-stat-risk">0</div>
+        </div>
+        <div class="card">
+          <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">Missed</div>
+          <div class="text-3xl font-semibold mt-1" style="color: var(--accent);" id="kpi-stat-missed">0</div>
+        </div>
+      </div>
+      <div class="filter-bar">
+        <select class="select filter-select" id="kpi-dept-filter"><option value="">All departments</option></select>
+        <select class="select filter-select" id="kpi-status-filter">
+          <option value="">All statuses</option>
+          <option value="Achieved">Achieved</option>
+          <option value="On Track">On Track</option>
+          <option value="At Risk">At Risk</option>
+          <option value="Missed">Missed</option>
+        </select>
+      </div>
+      <div id="kpi-list" class="space-y-4"></div>
+    </section>
+
+    <section class="tab-panel" data-tab="expiring" style="display:none;">
+      <div class="filter-bar">
+        <select class="select filter-select" id="expiring-dept-filter"><option value="">All departments</option></select>
+      </div>
+      <div id="expiring-list"></div>
+    </section>
+
+  </main>
+
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
