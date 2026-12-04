@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS certs (
   exam_date       DATE         NULL,
   notes           TEXT         NULL,
   price           DECIMAL(10,2) NULL,
+  currency        CHAR(3)      NOT NULL DEFAULT 'ZAR',
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_certs_person FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE,

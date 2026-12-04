@@ -1,4 +1,16 @@
 window.CONFIG = {
+  // Supported currencies for cert prices. "code" is the ISO 4217 code stored
+  // in the DB; "symbol" is used for display. Add more as needed.
+  currencies: [
+    { code: "ZAR", symbol: "R",   label: "ZAR · South African Rand" },
+    { code: "USD", symbol: "$",   label: "USD · US Dollar" },
+    { code: "EUR", symbol: "€",   label: "EUR · Euro" },
+    { code: "GBP", symbol: "£",   label: "GBP · British Pound" },
+    { code: "AUD", symbol: "A$",  label: "AUD · Australian Dollar" },
+    { code: "AED", symbol: "AED", label: "AED · UAE Dirham" }
+  ],
+  defaultCurrency: "ZAR",
+
   vendors: [
     "Cisco",
     "Microsoft Azure",

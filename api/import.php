@@ -28,8 +28,8 @@ try {
     );
     $insCert = $pdo->prepare(
         'INSERT INTO certs
-         (person_id, name, vendor, status, passed_date, expiry_date, exam_date, notes, price)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+         (person_id, name, vendor, status, passed_date, expiry_date, exam_date, notes, price, currency)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
 
     $peopleCount = 0;
@@ -65,6 +65,7 @@ try {
                 clean_date($c['examDate'] ?? null),
                 clean_str($c['notes'] ?? null, 10000),
                 clean_decimal($c['price'] ?? null),
+                strtoupper(clean_str($c['currency'] ?? 'ZAR', 3) ?? 'ZAR'),
             ]);
             $certCount++;
         }

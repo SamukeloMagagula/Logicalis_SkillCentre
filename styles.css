@@ -336,6 +336,11 @@ button, label.cursor-pointer, .tab-btn {
 .modal.modal-wide table { width: 100%; }
 .modal.modal-wide .trophy-wall { padding-top: 20px; padding-bottom: 12px; gap: 20px; }
 
+/* Price + currency inline row */
+.price-row { display: flex; gap: 8px; }
+.price-row .select { flex: none; }
+.price-row .input { flex: 1; }
+
 /* Cursor cue on clickable badges */
 img.cert-logo { cursor: zoom-in; }
 

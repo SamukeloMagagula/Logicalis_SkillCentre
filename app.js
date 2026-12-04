@@ -47,11 +47,17 @@ function fmtDate(d) {
   return new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-function fmtPrice(v) {
+function currencySymbol(code) {
+  const c = (window.CONFIG.currencies || []).find(x => x.code === code);
+  return c ? c.symbol : (code || '');
+}
+
+function fmtPrice(v, code) {
   if (v === '' || v == null) return '—';
   const n = Number(v);
   if (!isFinite(n)) return escapeHtml(String(v));
-  return 'R ' + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const sym = currencySymbol(code || window.CONFIG.defaultCurrency || 'ZAR');
+  return `${sym} ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function vendorOf(certName) {
@@ -545,7 +551,7 @@ function rowCert(p, c) {
   return `
     <tr class="${rowCls}" style="border-top: 1px solid var(--border);">
       <td class="py-2"><span class="cert-cell">${certBadge(c.name, c.vendor)}<span>${escapeHtml(c.name)}</span></span></td>
-      <td class="py-2">${fmtPrice(c.price)}</td>
+      <td class="py-2">${fmtPrice(c.price, c.currency)}</td>
       <td class="py-2" style="color: var(--muted);">${escapeHtml(c.vendor || '')}</td>
       <td class="py-2"><span class="status-pill status-${c.status}">${c.status}</span></td>
       <td class="py-2">${dateCell}</td>
@@ -937,7 +943,14 @@ function openCert(personId, certId) {
           </div>
           <div>
             <label>Price (optional)</label>
-            <input class="input" type="number" step="0.01" min="0" id="c-price" value="${escapeAttr(c.price != null ? String(c.price) : '')}">
+            <div class="price-row">
+              <select class="select" id="c-currency" style="max-width: 130px;">
+                ${(window.CONFIG.currencies || []).map(x => `
+                  <option value="${escapeAttr(x.code)}" ${x.code === (c.currency || window.CONFIG.defaultCurrency || 'ZAR') ? 'selected' : ''}>${escapeHtml(x.code)}</option>
+                `).join('')}
+              </select>
+              <input class="input" type="number" step="0.01" min="0" id="c-price" value="${escapeAttr(c.price != null ? String(c.price) : '')}" placeholder="0.00">
+            </div>
           </div>
           <div>
             <label>Notes (optional)</label>
@@ -994,7 +1007,8 @@ async function saveCert() {
     name, vendor, status, passedDate, examDate,
     expiryDate: document.getElementById('c-expiry')?.value || '',
     notes: document.getElementById('c-notes').value.trim(),
-    price: document.getElementById('c-price').value.trim()
+    price: document.getElementById('c-price').value.trim(),
+    currency: document.getElementById('c-currency').value || (window.CONFIG.defaultCurrency || 'ZAR')
   };
   const isEdit = !!certId;
   try {
@@ -1094,7 +1108,8 @@ const HEADER_ALIASES = {
   expiryDate: ['expiry', 'expires', 'expirydate', 'expirationdate', 'expiration', 'renewalby', 'valid until', 'validuntil'],
   examDate:   ['examdate', 'targetdate', 'scheduleddate', 'bookeddate', 'bookingdate', 'plannedexamdate', 'exampdate'],
   notes:      ['notes', 'comment', 'comments', 'remarks'],
-  price:      ['price', 'cost', 'fee', 'examfee', 'amount']
+  price:      ['price', 'cost', 'fee', 'examfee', 'amount'],
+  currency:   ['currency', 'ccy', 'curr']
 };
 
 function normHeader(h) {
@@ -1194,7 +1209,8 @@ function importExcel(ev) {
             expiryDate: cols.expiryDate ? toISODate(r[cols.expiryDate]) : '',
             examDate:   cols.examDate   ? toISODate(r[cols.examDate])   : '',
             notes:      cols.notes      ? String(r[cols.notes] || '').trim() : '',
-            price:      cols.price      ? String(r[cols.price] || '').trim() : ''
+            price:      cols.price      ? String(r[cols.price] || '').trim() : '',
+            currency:   cols.currency   ? String(r[cols.currency] || '').trim().toUpperCase() : ''
           });
           certRows++;
         }
@@ -1314,7 +1330,7 @@ function exportExcel() {
       rows.push({
         Name: p.name, Department: p.department || '', Manager: p.manager || '', Title: p.title || '',
         Office: p.office || '', Email: p.email || '',
-        Cert: '', Price: '', Vendor: '', Status: '',
+        Cert: '', Price: '', Currency: '', Vendor: '', Status: '',
         'Passed Date': '', 'Expiry Date': '', 'Exam Date': '', Notes: ''
       });
     } else {
@@ -1322,7 +1338,8 @@ function exportExcel() {
         rows.push({
           Name: p.name, Department: p.department || '', Manager: p.manager || '', Title: p.title || '',
           Office: p.office || '', Email: p.email || '',
-          Cert: c.name, Price: c.price || '', Vendor: c.vendor || '', Status: c.status,
+          Cert: c.name, Price: c.price || '', Currency: c.currency || '',
+          Vendor: c.vendor || '', Status: c.status,
           'Passed Date': c.passedDate || '', 'Expiry Date': c.expiryDate || '',
           'Exam Date': c.examDate || '', Notes: c.notes || ''
         });
@@ -1332,7 +1349,7 @@ function exportExcel() {
   const ws = XLSX.utils.json_to_sheet(rows);
   ws['!cols'] = [
     {wch:22},{wch:22},{wch:22},{wch:24},{wch:16},{wch:28},
-    {wch:22},{wch:10},{wch:18},{wch:12},{wch:12},{wch:12},{wch:12},{wch:30}
+    {wch:22},{wch:10},{wch:9},{wch:18},{wch:12},{wch:12},{wch:12},{wch:12},{wch:30}
   ];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'SkillCentre');

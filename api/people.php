@@ -17,7 +17,7 @@ if ($method === 'GET') {
     if ($people) {
         $certs = db()->query(
             "SELECT id, person_id, name, vendor, status,
-                    passed_date, expiry_date, exam_date, notes, price
+                    passed_date, expiry_date, exam_date, notes, price, currency
              FROM certs ORDER BY id"
         )->fetchAll();
         foreach ($certs as $c) {
@@ -32,6 +32,7 @@ if ($method === 'GET') {
                 'examDate'   => $c['exam_date'] ?? '',
                 'notes'      => $c['notes'] ?? '',
                 'price'      => $c['price'] ?? '',
+                'currency'   => $c['currency'] ?? 'ZAR',
             ];
         }
     }
@@ -132,8 +133,8 @@ if ($method === 'POST') {
         if (!$pid || !$name) json_response(['error' => 'person_and_name_required'], 400);
         $stmt = db()->prepare(
             'INSERT INTO certs
-             (person_id, name, vendor, status, passed_date, expiry_date, exam_date, notes, price)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             (person_id, name, vendor, status, passed_date, expiry_date, exam_date, notes, price, currency)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $pid,
@@ -145,6 +146,7 @@ if ($method === 'POST') {
             clean_date($body['examDate'] ?? null),
             clean_str($body['notes'] ?? null, 10000),
             clean_decimal($body['price'] ?? null),
+            strtoupper(clean_str($body['currency'] ?? 'ZAR', 3) ?? 'ZAR'),
         ]);
         $newId = (int)db()->lastInsertId();
         audit_log('cert_create', 'cert', $newId, "$name (person $pid)");
@@ -157,7 +159,7 @@ if ($method === 'POST') {
         $name = clean_str($body['name'] ?? '', 128);
         if (!$name) json_response(['error' => 'name_required'], 400);
         $stmt = db()->prepare(
-            'UPDATE certs SET name=?, vendor=?, status=?, passed_date=?, expiry_date=?, exam_date=?, notes=?, price=? WHERE id=?'
+            'UPDATE certs SET name=?, vendor=?, status=?, passed_date=?, expiry_date=?, exam_date=?, notes=?, price=?, currency=? WHERE id=?'
         );
         $stmt->execute([
             $name,
@@ -168,6 +170,7 @@ if ($method === 'POST') {
             clean_date($body['examDate'] ?? null),
             clean_str($body['notes'] ?? null, 10000),
             clean_decimal($body['price'] ?? null),
+            strtoupper(clean_str($body['currency'] ?? 'ZAR', 3) ?? 'ZAR'),
             $id,
         ]);
         audit_log('cert_update', 'cert', $id, $name);
