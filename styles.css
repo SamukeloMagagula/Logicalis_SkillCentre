@@ -327,14 +327,14 @@ button, label.cursor-pointer, .tab-btn {
   font-weight: 600;
 }
 
-/* Wide modal for person profile */
-.modal-wide {
-  max-width: 1060px;
+/* Wide modal for person profile — .modal.modal-wide beats base .modal */
+.modal.modal-wide {
+  max-width: 1120px;
   width: 94vw;
-  padding: 28px 32px;
+  padding: 32px 36px;
 }
-.modal-wide table { width: 100%; }
-.modal-wide .trophy-wall { padding-top: 18px; padding-bottom: 10px; gap: 18px; }
+.modal.modal-wide table { width: 100%; }
+.modal.modal-wide .trophy-wall { padding-top: 20px; padding-bottom: 12px; gap: 20px; }
 
 /* Trophy wall (passed certs under person profile) */
 .trophy-wall {
