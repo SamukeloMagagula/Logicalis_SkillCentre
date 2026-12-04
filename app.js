@@ -1384,6 +1384,29 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('print-btn').addEventListener('click', () => window.print());
   document.getElementById('import-input').addEventListener('change', importData);
   document.getElementById('import-excel-input').addEventListener('change', importExcel);
+  const dataMenu = document.getElementById('data-menu');
+  if (dataMenu) {
+    const toggle = dataMenu.querySelector('.menu-toggle');
+    toggle.addEventListener('click', e => {
+      e.stopPropagation();
+      const open = dataMenu.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    dataMenu.querySelector('.menu-panel').addEventListener('click', () => {
+      dataMenu.classList.remove('open');
+      toggle.setAttribute('aria-expanded', 'false');
+    });
+    document.addEventListener('click', e => {
+      if (!dataMenu.contains(e.target)) {
+        dataMenu.classList.remove('open');
+        toggle.setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') dataMenu.classList.remove('open');
+    });
+  }
+
   document.getElementById('add-user-btn')?.addEventListener('click', openUserModal);
   document.getElementById('logs-refresh')?.addEventListener('click', renderLogs);
   document.getElementById('logs-action-filter')?.addEventListener('change', renderLogs);

@@ -20,7 +20,7 @@ $csrf = csrf_token();
 <body>
 
   <header>
-    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
       <div class="brand">
         <img src="image.png" alt="Logicalis" class="brand-logo">
         <div>
@@ -28,23 +28,33 @@ $csrf = csrf_token();
           <div class="text-xs">Certifications & skill tracking</div>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <span class="text-sm" style="color:var(--muted);">
-          <?= htmlspecialchars($user['username'], ENT_QUOTES) ?>
-        </span>
-        <a href="logout.php" class="text-sm px-3 py-2 rounded border">Sign out</a>
-        <button id="print-btn" class="text-sm px-3 py-2 rounded border">Print</button>
-        <button id="export-xlsx-btn" class="text-sm px-3 py-2 rounded border">Export Excel</button>
-        <button id="export-btn" class="text-sm px-3 py-2 rounded border">Export JSON</button>
-        <label class="text-sm px-3 py-2 rounded border cursor-pointer">
-          Import JSON
-          <input id="import-input" type="file" accept="application/json" style="display:none;">
-        </label>
-        <label class="text-sm px-3 py-2 rounded border cursor-pointer">
-          Import Excel
-          <input id="import-excel-input" type="file" accept=".xlsx,.xls,.csv" style="display:none;">
-        </label>
-        <button id="add-person-btn" class="text-sm btn-accent px-3 py-2 rounded font-medium">+ Add Person</button>
+      <div class="header-actions">
+        <div class="menu" id="data-menu">
+          <button class="menu-toggle" type="button" aria-haspopup="menu" aria-expanded="false">
+            Data <span class="caret">▾</span>
+          </button>
+          <div class="menu-panel" role="menu">
+            <button id="export-xlsx-btn" class="menu-item" role="menuitem">Export Excel</button>
+            <button id="export-btn" class="menu-item" role="menuitem">Export JSON</button>
+            <label class="menu-item" role="menuitem">
+              Import Excel
+              <input id="import-excel-input" type="file" accept=".xlsx,.xls,.csv" hidden>
+            </label>
+            <label class="menu-item" role="menuitem">
+              Import JSON
+              <input id="import-input" type="file" accept="application/json" hidden>
+            </label>
+            <button id="print-btn" class="menu-item" role="menuitem">Print</button>
+          </div>
+        </div>
+
+        <button id="add-person-btn" class="btn-accent btn-primary">+ Add Person</button>
+
+        <div class="user-chip">
+          <span class="user-avatar"><?= htmlspecialchars(strtoupper(substr($user['username'], 0, 1)), ENT_QUOTES) ?></span>
+          <span class="user-name"><?= htmlspecialchars($user['username'], ENT_QUOTES) ?></span>
+          <a href="logout.php" class="user-signout" title="Sign out" aria-label="Sign out">⎋</a>
+        </div>
       </div>
     </div>
   </header>
