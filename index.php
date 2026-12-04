@@ -1,8 +1,15 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/includes/auth.php';
+$user = require_login();
+$csrf = csrf_token();
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="<?= htmlspecialchars($csrf, ENT_QUOTES) ?>">
   <title>Logicalis SkillCentre</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,7 +19,6 @@
 </head>
 <body>
 
-  <!-- Header -->
   <header>
     <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
       <div class="brand">
@@ -23,6 +29,10 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
+        <span class="text-sm" style="color:var(--muted);">
+          <?= htmlspecialchars($user['username'], ENT_QUOTES) ?>
+        </span>
+        <a href="logout.php" class="text-sm px-3 py-2 rounded border">Sign out</a>
         <button id="print-btn" class="text-sm px-3 py-2 rounded border">Print</button>
         <button id="export-xlsx-btn" class="text-sm px-3 py-2 rounded border">Export Excel</button>
         <button id="export-btn" class="text-sm px-3 py-2 rounded border">Export JSON</button>
@@ -39,7 +49,6 @@
     </div>
   </header>
 
-  <!-- Summary tiles -->
   <section class="max-w-7xl mx-auto px-6 pt-6">
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
       <div class="card">
@@ -61,7 +70,6 @@
     </div>
   </section>
 
-  <!-- Tabs -->
   <nav class="max-w-7xl mx-auto px-6 mt-6" style="border-bottom: 1px solid var(--border);">
     <div class="flex gap-2">
       <button class="tab-btn active" data-tab="overview">Overview</button>
@@ -73,27 +81,14 @@
     </div>
   </nav>
 
-  <!-- Panels -->
   <main class="max-w-7xl mx-auto px-6 py-6">
 
     <section class="tab-panel" data-tab="overview">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="chart-card">
-          <h4>Certs by Vendor</h4>
-          <div class="chart-wrap"><canvas id="chart-vendor"></canvas></div>
-        </div>
-        <div class="chart-card">
-          <h4>Certs by Department</h4>
-          <div class="chart-wrap"><canvas id="chart-department"></canvas></div>
-        </div>
-        <div class="chart-card">
-          <h4>KPI Status</h4>
-          <div class="chart-wrap"><canvas id="chart-kpi"></canvas></div>
-        </div>
-        <div class="chart-card">
-          <h4>Cert Status Breakdown</h4>
-          <div class="chart-wrap"><canvas id="chart-status"></canvas></div>
-        </div>
+        <div class="chart-card"><h4>Certs by Vendor</h4><div class="chart-wrap"><canvas id="chart-vendor"></canvas></div></div>
+        <div class="chart-card"><h4>Certs by Department</h4><div class="chart-wrap"><canvas id="chart-department"></canvas></div></div>
+        <div class="chart-card"><h4>KPI Status</h4><div class="chart-wrap"><canvas id="chart-kpi"></canvas></div></div>
+        <div class="chart-card"><h4>Cert Status Breakdown</h4><div class="chart-wrap"><canvas id="chart-status"></canvas></div></div>
       </div>
     </section>
 
@@ -130,22 +125,10 @@
 
     <section class="tab-panel" data-tab="kpis" style="display:none;">
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-        <div class="card">
-          <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">Achieved</div>
-          <div class="text-3xl font-semibold mt-1" id="kpi-stat-achieved">0</div>
-        </div>
-        <div class="card">
-          <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">On Track</div>
-          <div class="text-3xl font-semibold mt-1" id="kpi-stat-ontrack">0</div>
-        </div>
-        <div class="card">
-          <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">At Risk</div>
-          <div class="text-3xl font-semibold mt-1" style="color: var(--accent);" id="kpi-stat-risk">0</div>
-        </div>
-        <div class="card">
-          <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">Missed</div>
-          <div class="text-3xl font-semibold mt-1" style="color: var(--accent);" id="kpi-stat-missed">0</div>
-        </div>
+        <div class="card"><div class="text-xs uppercase tracking-wide" style="color: var(--muted);">Achieved</div><div class="text-3xl font-semibold mt-1" id="kpi-stat-achieved">0</div></div>
+        <div class="card"><div class="text-xs uppercase tracking-wide" style="color: var(--muted);">On Track</div><div class="text-3xl font-semibold mt-1" id="kpi-stat-ontrack">0</div></div>
+        <div class="card"><div class="text-xs uppercase tracking-wide" style="color: var(--muted);">At Risk</div><div class="text-3xl font-semibold mt-1" style="color: var(--accent);" id="kpi-stat-risk">0</div></div>
+        <div class="card"><div class="text-xs uppercase tracking-wide" style="color: var(--muted);">Missed</div><div class="text-3xl font-semibold mt-1" style="color: var(--accent);" id="kpi-stat-missed">0</div></div>
       </div>
       <div class="filter-bar">
         <select class="select filter-select" id="kpi-dept-filter"><option value="">All departments</option></select>

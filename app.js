@@ -1,7 +1,4 @@
-// LogicalisSkillCentre — single-file vanilla JS app
-// Data persists in localStorage under this key.
-const STORAGE_KEY = 'logicalis-skillcentre-v1';
-
+// LogicalisSkillCentre — vanilla JS frontend, PHP+MariaDB backend
 const state = {
   people: [],
   activeTab: 'overview',
@@ -14,22 +11,27 @@ const state = {
   kpiFilters: { department: '', status: '' }
 };
 
-// ---------- Storage ----------
-function load() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) state.people = JSON.parse(raw);
-  } catch (e) {
-    console.warn('Failed to load from storage', e);
-  }
+// ---------- API client ----------
+const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+async function api(url, opts = {}) {
+  const init = { credentials: 'same-origin', headers: {}, ...opts };
+  if (init.body && typeof init.body !== 'string') init.body = JSON.stringify(init.body);
+  if (init.body) init.headers['Content-Type'] = 'application/json';
+  if (init.method && init.method !== 'GET') init.headers['X-CSRF-Token'] = CSRF;
+  const res = await fetch(url, init);
+  if (res.status === 401) { window.location.href = 'login.php'; throw new Error('Not authenticated'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+  return data;
 }
 
-function save() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.people));
+async function reloadPeople() {
+  state.people = await api('api/people.php');
+  render();
 }
 
 // ---------- Helpers ----------
-const uid = () => Math.random().toString(36).slice(2, 10);
 const today = () => new Date().toISOString().slice(0, 10);
 
 function daysUntil(dateStr) {
@@ -716,7 +718,7 @@ function markInvalid(id, invalid) {
   if (el) el.classList.toggle('invalid', !!invalid);
 }
 
-function savePerson() {
+async function savePerson() {
   const nameEl = document.getElementById('p-name');
   const emailEl = document.getElementById('p-email');
   const name = nameEl.value.trim();
@@ -745,26 +747,31 @@ function savePerson() {
     }
   };
   const isEdit = !!state.editingPersonId;
-  if (isEdit) {
-    const p = state.people.find(x => x.id === state.editingPersonId);
-    Object.assign(p, data);
-  } else {
-    state.people.push({ id: uid(), ...data, certs: [] });
+  try {
+    if (isEdit) {
+      await api('api/people.php', { method: 'POST', body: { action: 'update_person', id: state.editingPersonId, ...data } });
+    } else {
+      await api('api/people.php', { method: 'POST', body: { action: 'create_person', ...data } });
+    }
+    closeModal();
+    await reloadPeople();
+    toast(`${name} ${isEdit ? 'updated' : 'added'}.`, 'ok', 'Saved');
+  } catch (err) {
+    toast(err.message, 'error', 'Save failed');
   }
-  save();
-  closeModal();
-  render();
-  toast(`${name} ${isEdit ? 'updated' : 'added'}.`, 'ok', 'Saved');
 }
 
-function deletePerson(id) {
+async function deletePerson(id) {
   const p = state.people.find(x => x.id === id);
   if (!p) return;
   if (!confirm(`Delete ${p.name}? This removes all their certs too.`)) return;
-  state.people = state.people.filter(x => x.id !== id);
-  save();
-  render();
-  toast(`${p.name} removed.`, 'warn', 'Deleted');
+  try {
+    await api('api/people.php', { method: 'POST', body: { action: 'delete_person', id } });
+    await reloadPeople();
+    toast(`${p.name} removed.`, 'warn', 'Deleted');
+  } catch (err) {
+    toast(err.message, 'error', 'Delete failed');
+  }
 }
 
 // ---------- Cert modal ----------
@@ -847,7 +854,7 @@ function onStatusChange() {
   document.getElementById('c-exam-wrap').style.display = (s === 'Booked' || s === 'Studying') ? 'block' : 'none';
 }
 
-function saveCert() {
+async function saveCert() {
   const { personId, certId } = state.editingCert;
   const p = state.people.find(x => x.id === personId);
   const sel = document.getElementById('c-name');
@@ -878,27 +885,32 @@ function saveCert() {
     price: document.getElementById('c-price').value.trim()
   };
   const isEdit = !!certId;
-  if (isEdit) {
-    const c = p.certs.find(x => x.id === certId);
-    Object.assign(c, data);
-  } else {
-    p.certs.push({ id: uid(), ...data });
+  try {
+    if (isEdit) {
+      await api('api/people.php', { method: 'POST', body: { action: 'update_cert', id: certId, ...data } });
+    } else {
+      await api('api/people.php', { method: 'POST', body: { action: 'create_cert', person_id: personId, ...data } });
+    }
+    closeModal();
+    await reloadPeople();
+    toast(`${name} ${isEdit ? 'updated' : 'added'} for ${p.name}.`, 'ok', 'Saved');
+  } catch (err) {
+    toast(err.message, 'error', 'Save failed');
   }
-  save();
-  closeModal();
-  render();
-  toast(`${name} ${isEdit ? 'updated' : 'added'} for ${p.name}.`, 'ok', 'Saved');
 }
 
-function deleteCert(personId, certId) {
+async function deleteCert(personId, certId) {
   const p = state.people.find(x => x.id === personId);
   if (!p) return;
   const c = p.certs.find(x => x.id === certId);
   if (!confirm(`Remove ${c.name}?`)) return;
-  p.certs = p.certs.filter(x => x.id !== certId);
-  save();
-  render();
-  toast(`${c.name} removed from ${p.name}.`, 'warn', 'Deleted');
+  try {
+    await api('api/people.php', { method: 'POST', body: { action: 'delete_cert', id: certId } });
+    await reloadPeople();
+    toast(`${c.name} removed from ${p.name}.`, 'warn', 'Deleted');
+  } catch (err) {
+    toast(err.message, 'error', 'Delete failed');
+  }
 }
 
 function closeModal() {
@@ -921,13 +933,6 @@ function downloadJson(filename, data) {
 function exportData() {
   downloadJson(`skillcentre-${today()}.json`, state.people);
   toast('JSON exported.', 'ok', 'Download started');
-}
-
-function autoBackup(reason) {
-  if (!state.people.length) return;
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  downloadJson(`skillcentre-backup-${stamp}.json`, state.people);
-  toast(`Current data saved as backup before ${reason}.`, 'info', 'Backup downloaded');
 }
 
 // ---------- Excel import ----------
@@ -1002,7 +1007,7 @@ function importExcel(ev) {
     return;
   }
   const reader = new FileReader();
-  reader.onload = e => {
+  reader.onload = async e => {
     try {
       const wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
       const sheet = wb.Sheets[wb.SheetNames[0]];
@@ -1025,7 +1030,6 @@ function importExcel(ev) {
         if (!name) return;
         if (!byName.has(name)) {
           byName.set(name, {
-            id: uid(),
             name,
             title:      cols.title      ? String(r[cols.title]      || '').trim() : '',
             department: cols.department ? String(r[cols.department] || '').trim() : '',
@@ -1040,7 +1044,6 @@ function importExcel(ev) {
           const person = byName.get(name);
           const vendorFromSheet = cols.vendor ? String(r[cols.vendor] || '').trim() : '';
           person.certs.push({
-            id: uid(),
             name: certName,
             vendor: vendorFromSheet || vendorOf(certName) || '',
             status: normaliseStatus(cols.status ? r[cols.status] : ''),
@@ -1054,16 +1057,22 @@ function importExcel(ev) {
         }
       });
 
-      const people = [...byName.values()];
+      const people = [...byName.values()].map(p => ({
+        ...p,
+        id: undefined,
+        certs: p.certs.map(c => ({ ...c, id: undefined }))
+      }));
       const mappedFields = Object.keys(cols).join(', ');
-      const msg = `Detected columns: ${mappedFields}\n\nFound ${people.length} people and ${certRows} certs.\n\nReplace current data with this? (A backup of your current data will download first.)`;
+      const msg = `Detected columns: ${mappedFields}\n\nFound ${people.length} people and ${certRows} certs.\n\nReplace all current data with this on the server?`;
       if (!confirm(msg)) return;
 
-      autoBackup('Excel import');
-      state.people = people;
-      save();
-      render();
-      toast(`${people.length} people, ${certRows} certs imported.`, 'ok', 'Import complete');
+      try {
+        const res = await api('api/import.php', { method: 'POST', body: { people, replace: true } });
+        await reloadPeople();
+        toast(`${res.people} people, ${res.certs} certs imported.`, 'ok', 'Import complete');
+      } catch (err) {
+        toast(err.message, 'error', 'Import failed');
+      }
     } catch (err) {
       console.error(err);
       toast(err.message, 'error', 'Excel import failed');
@@ -1077,16 +1086,18 @@ function importData(ev) {
   const file = ev.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = e => {
+  reader.onload = async e => {
     try {
       const data = JSON.parse(e.target.result);
       if (!Array.isArray(data)) throw new Error('Expected an array of people');
-      if (!confirm(`Import ${data.length} people? This replaces current data. (A backup will download first.)`)) return;
-      autoBackup('JSON import');
-      state.people = data;
-      save();
-      render();
-      toast(`${data.length} people imported.`, 'ok', 'Import complete');
+      if (!confirm(`Import ${data.length} people? This replaces current data on the server.`)) return;
+      const payload = data.map(p => ({
+        ...p, id: undefined,
+        certs: (p.certs || []).map(c => ({ ...c, id: undefined }))
+      }));
+      const res = await api('api/import.php', { method: 'POST', body: { people: payload, replace: true } });
+      await reloadPeople();
+      toast(`${res.people} people, ${res.certs} certs imported.`, 'ok', 'Import complete');
     } catch (err) {
       toast(err.message, 'error', 'JSON import failed');
     }
@@ -1192,8 +1203,7 @@ function switchTab(name) {
   render();
 }
 
-window.addEventListener('DOMContentLoaded', () => {
-  load();
+window.addEventListener('DOMContentLoaded', async () => {
   populateFilterSelects();
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.addEventListener('click', () => switchTab(b.dataset.tab));
@@ -1216,4 +1226,9 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('import-input').addEventListener('change', importData);
   document.getElementById('import-excel-input').addEventListener('change', importExcel);
   render();
+  try {
+    await reloadPeople();
+  } catch (err) {
+    toast(err.message, 'error', 'Failed to load data');
+  }
 });
