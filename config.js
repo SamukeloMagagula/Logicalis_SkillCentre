@@ -63,21 +63,21 @@ window.CONFIG = {
 
   // Catalog of certs people can be assigned. Vendor must match one from "vendors" above.
   certs: [
-    { name: "CCNA",            vendor: "Cisco" },
-    { name: "CCNP Enterprise", vendor: "Cisco" },
-    { name: "CCIE Enterprise", vendor: "Cisco" },
-    { name: "AZ-104",          vendor: "Microsoft Azure" },
-    { name: "AZ-900",          vendor: "Microsoft Azure" },
-    { name: "AZ-305",          vendor: "Microsoft Azure" },
-    { name: "SC-900",          vendor: "Microsoft Azure" },
+    { name: "CCNA",            vendor: "Cisco",           logoFile: "ccna.png" },
+    { name: "CCNP Enterprise", vendor: "Cisco",           logoFile: "ccnp-enterprise.png" },
+    { name: "CCIE Enterprise", vendor: "Cisco",           logoFile: "ccie-enterprise.png" },
+    { name: "AZ-104",          vendor: "Microsoft Azure", logoFile: "az-104.png" },
+    { name: "AZ-900",          vendor: "Microsoft Azure", logoFile: "az-900.png" },
+    { name: "AZ-305",          vendor: "Microsoft Azure", logoFile: "az-305.png" },
+    { name: "SC-900",          vendor: "Microsoft Azure", logoFile: "sc-900.png" },
     { name: "SC-500",          vendor: "Microsoft Azure" },
-    { name: "AWS SAA-C03",     vendor: "AWS" },
+    { name: "AWS SAA-C03",     vendor: "AWS",             logoFile: "aws-saa-c03.png" },
     { name: "NSE 4",           vendor: "Fortinet" },
     { name: "NSE 6",           vendor: "Fortinet" },
     { name: "NSE 7",           vendor: "Fortinet" },
-    { name: "VCP-DCV",         vendor: "VMware" },
-    { name: "Commvault Certified Engineer", vendor: "Commvault" },
-    { name: "PCNSA",           vendor: "Palo Alto" }
+    { name: "VCP-DCV",         vendor: "VMware",          logoFile: "vcp-dcv.png" },
+    { name: "Commvault Certified Engineer", vendor: "Commvault", logoFile: "commvault-certified-engineer.png" },
+    { name: "PCNSA",           vendor: "Palo Alto",       logoFile: "pcnsa.png" }
   ],
 
   // Next-cert recommendations: holding the key suggests the listed certs.

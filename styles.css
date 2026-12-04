@@ -199,11 +199,19 @@ button, label.cursor-pointer, .tab-btn {
 }
 
 /* ---------- Vendor badges ---------- */
-.vendor-cell {
+.vendor-cell,
+.cert-cell {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   line-height: 1;
+}
+.cert-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+  flex: none;
 }
 .vendor-logo {
   width: 20px;

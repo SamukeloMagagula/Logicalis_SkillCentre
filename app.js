@@ -77,6 +77,17 @@ const VENDOR_LOGOS = {
 // Cache which logo files have 404'd so we only try each once
 const _logoMissing = new Set();
 
+function certBadge(certName, vendor) {
+  const cat = (window.CONFIG.certs || []).find(x => x.name === certName);
+  const file = cat && cat.logoFile;
+  if (file) {
+    const v = vendor || (cat && cat.vendor) || '';
+    return `<img src="assets/certs/${file}" alt="${escapeAttr(certName)}" class="cert-logo" title="${escapeAttr(certName)}"
+             onerror="this.replaceWith(vendorChipFor('${escapeAttr(v)}'))">`;
+  }
+  return vendorBadge(vendor || (cat && cat.vendor) || '');
+}
+
 function vendorBadge(vendor) {
   const name = vendor || 'Other';
   const file = VENDOR_LOGOS[name];
@@ -483,7 +494,7 @@ function rowCert(p, c) {
   const rowCls = d !== null && d < 0 ? 'expired-row' : (d !== null && d <= 90 ? 'warn-row' : '');
   return `
     <tr class="${rowCls}" style="border-top: 1px solid var(--border);">
-      <td class="py-2">${escapeHtml(c.name)}</td>
+      <td class="py-2"><span class="cert-cell">${certBadge(c.name, c.vendor)}<span>${escapeHtml(c.name)}</span></span></td>
       <td class="py-2">${fmtPrice(c.price)}</td>
       <td class="py-2"><span class="vendor-cell">${vendorBadge(c.vendor)}<span>${escapeHtml(c.vendor || '')}</span></span></td>
       <td class="py-2"><span class="status-pill status-${c.status}">${c.status}</span></td>
@@ -536,7 +547,7 @@ function renderInProgress() {
             return `
               <tr style="border-top: 1px solid var(--border);">
                 <td class="py-2 font-medium">${escapeHtml(p.name)}</td>
-                <td class="py-2">${escapeHtml(c.name)}</td>
+                <td class="py-2"><span class="cert-cell">${certBadge(c.name, c.vendor)}<span>${escapeHtml(c.name)}</span></span></td>
                 <td class="py-2"><span class="vendor-cell">${vendorBadge(c.vendor)}<span>${escapeHtml(c.vendor || '')}</span></span></td>
                 <td class="py-2"><span class="status-pill status-${c.status}">${c.status}</span></td>
                 <td class="py-2">${dateTxt}</td>
@@ -586,7 +597,7 @@ function renderExpiring() {
           ${rows.map(({ p, c, days }) => `
             <tr class="${days < 0 ? 'expired-row' : 'warn-row'}" style="border-top: 1px solid var(--border);">
               <td class="py-2 font-medium">${escapeHtml(p.name)}</td>
-              <td class="py-2">${escapeHtml(c.name)}</td>
+              <td class="py-2"><span class="cert-cell">${certBadge(c.name, c.vendor)}<span>${escapeHtml(c.name)}</span></span></td>
               <td class="py-2"><span class="vendor-cell">${vendorBadge(c.vendor)}<span>${escapeHtml(c.vendor || '')}</span></span></td>
               <td class="py-2">${fmtDate(c.expiryDate)}</td>
               <td class="py-2">${days < 0 ? `<span style="color:#991B1B;">expired ${-days}d ago</span>` : `${days}d`}</td>
@@ -680,7 +691,7 @@ function renderSkills() {
                     <tbody>
                       ${recs.map(r => `
                         <tr style="border-top: 1px solid var(--border);">
-                          <td class="py-2 font-medium">${escapeHtml(r.name)}</td>
+                          <td class="py-2 font-medium"><span class="cert-cell">${certBadge(r.name, r.vendor)}<span>${escapeHtml(r.name)}</span></span></td>
                           <td class="py-2"><span class="vendor-cell">${vendorBadge(r.vendor)}<span>${escapeHtml(r.vendor)}</span></span></td>
                           <td class="py-2" style="color: var(--muted);">${escapeHtml(r.reason)}</td>
                         </tr>
