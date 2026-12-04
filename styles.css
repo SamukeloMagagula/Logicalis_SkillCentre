@@ -238,6 +238,38 @@ button, label.cursor-pointer, .tab-btn {
   flex: none;
 }
 
+/* Trophy wall (passed certs under person profile) */
+.trophy-wall {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 14px 4px 6px;
+  margin: 6px -4px 2px;
+  border-top: 1px dashed var(--border);
+}
+.trophy {
+  width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.trophy .trophy-img .cert-logo,
+.trophy .trophy-img .vendor-chip,
+.trophy .trophy-img .vendor-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+}
+.trophy-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  line-height: 1.2;
+  word-break: break-word;
+}
+
 /* Table row polish */
 .card table tbody tr { transition: background 0.1s; }
 .card table tbody tr:hover { background: var(--surface-alt); }

@@ -439,6 +439,17 @@ function renderPeople() {
 }
 
 function personCard(p) {
+  const passed = p.certs.filter(c => c.status === 'Passed');
+  const wallHtml = passed.length === 0 ? '' : `
+    <div class="trophy-wall">
+      ${passed.map(c => `
+        <div class="trophy" title="${escapeAttr(c.name)}${c.passedDate ? ' — passed ' + fmtDate(c.passedDate) : ''}">
+          <div class="trophy-img">${certBadge(c.name, c.vendor)}</div>
+          <div class="trophy-name">${escapeHtml(c.name)}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
   return `
     <div class="card">
       <div class="flex justify-between items-start mb-2">
@@ -451,15 +462,17 @@ function personCard(p) {
           </div>
         </div>
         <div class="flex gap-2">
-          <button class="text-sm px-3 py-1 rounded border" onclick="openPerson('${p.id}')">Edit</button>
-          <button class="text-sm px-3 py-1 rounded border" style="color:#991B1B;" onclick="deletePerson('${p.id}')">Delete</button>
+          <button class="text-sm px-3 py-1 rounded border" onclick="openPerson(${p.id})">Edit</button>
+          <button class="text-sm px-3 py-1 rounded border" style="color:#991B1B;" onclick="deletePerson(${p.id})">Delete</button>
         </div>
       </div>
+
+      ${wallHtml}
 
       <div class="mt-3">
         <div class="flex justify-between items-center mb-2">
           <div class="text-sm font-medium">Certifications (${p.certs.length})</div>
-          <button class="text-sm btn-accent px-3 py-1 rounded" onclick="openCert('${p.id}', null)">+ Add Cert</button>
+          <button class="text-sm btn-accent px-3 py-1 rounded" onclick="openCert(${p.id}, null)">+ Add Cert</button>
         </div>
         ${p.certs.length === 0
           ? '<div class="text-sm" style="color: var(--muted);">No certs yet.</div>'
@@ -501,8 +514,8 @@ function rowCert(p, c) {
       <td class="py-2">${dateCell}</td>
       <td class="py-2">${expiry}${d !== null && d >= 0 && d <= 90 ? ` <span style="color:#B45309;">(${d}d)</span>` : ''}${d !== null && d < 0 ? ' <span style="color:#991B1B;">(expired)</span>' : ''}</td>
       <td class="py-2 text-right">
-        <button class="text-xs px-2 py-1 rounded border" onclick="openCert('${p.id}', '${c.id}')">Edit</button>
-        <button class="text-xs px-2 py-1 rounded border" style="color:#991B1B;" onclick="deleteCert('${p.id}', '${c.id}')">×</button>
+        <button class="text-xs px-2 py-1 rounded border" onclick="openCert(${p.id}, ${c.id})">Edit</button>
+        <button class="text-xs px-2 py-1 rounded border" style="color:#991B1B;" onclick="deleteCert(${p.id}, ${c.id})">×</button>
       </td>
     </tr>
   `;
