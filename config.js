@@ -72,9 +72,9 @@ window.CONFIG = {
     { name: "SC-900",          vendor: "Microsoft Azure", logoFile: "sc-900.png" },
     { name: "SC-500",          vendor: "Microsoft Azure" },
     { name: "AWS SAA-C03",     vendor: "AWS",             logoFile: "aws-saa-c03.png" },
-    { name: "NSE 4",           vendor: "Fortinet" },
-    { name: "NSE 6",           vendor: "Fortinet" },
-    { name: "NSE 7",           vendor: "Fortinet" },
+    { name: "NSE 4",           vendor: "Fortinet",        logoFile: "fcp-secure-networking.png" },
+    { name: "NSE 6",           vendor: "Fortinet",        logoFile: "fcp-secure-networking.png" },
+    { name: "NSE 7",           vendor: "Fortinet",        logoFile: "fcss-secure-networking.png" },
     { name: "VCP-DCV",         vendor: "VMware",          logoFile: "vcp-dcv.png" },
     { name: "Commvault Certified Engineer", vendor: "Commvault", logoFile: "commvault-certified-engineer.png" },
     { name: "PCNSA",           vendor: "Palo Alto",       logoFile: "pcnsa.png" }
