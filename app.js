@@ -1033,6 +1033,35 @@ function closeModal() {
   state.editingCert = null;
 }
 
+function showBadge(src, name) {
+  const box = document.createElement('div');
+  box.className = 'badge-viewer';
+  box.innerHTML = `
+    <div class="badge-viewer-backdrop"></div>
+    <div class="badge-viewer-inner">
+      <img src="${escapeAttr(src)}" alt="${escapeAttr(name)}" class="badge-viewer-img">
+      <div class="badge-viewer-name">${escapeHtml(name)}</div>
+      <button class="badge-viewer-close" aria-label="Close">×</button>
+    </div>
+  `;
+  document.body.appendChild(box);
+  const close = () => box.remove();
+  box.querySelector('.badge-viewer-backdrop').addEventListener('click', close);
+  box.querySelector('.badge-viewer-close').addEventListener('click', close);
+  document.addEventListener('keydown', function onEsc(e) {
+    if (e.key === 'Escape') { close(); document.removeEventListener('keydown', onEsc); }
+  });
+}
+
+// Delegated click: any cert-logo opens the viewer
+document.addEventListener('click', e => {
+  const img = e.target.closest('img.cert-logo');
+  if (!img) return;
+  e.preventDefault();
+  e.stopPropagation();
+  showBadge(img.src, img.alt || 'Certification badge');
+});
+
 // ---------- Export / Import ----------
 function downloadJson(filename, data) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
