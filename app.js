@@ -430,15 +430,69 @@ function renderPeople() {
           <h3>${escapeHtml(dept)}</h3>
           <span class="dept-count">${people.length} ${people.length === 1 ? 'person' : 'people'} · ${certCount} certs</span>
         </div>
-        <div class="space-y-3">
-          ${people.map(p => personCard(p)).join('')}
+        <div class="people-grid">
+          ${people.map(p => personTile(p)).join('')}
         </div>
       </section>
     `;
   }).join('');
 }
 
-function personCard(p) {
+function personInitials(name) {
+  return (name || '?').trim().split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase() || '?';
+}
+
+function personTile(p) {
+  const passed = p.certs.filter(c => c.status === 'Passed');
+  const previewBadges = passed.slice(0, 3)
+    .map(c => `<span class="tile-badge">${certBadge(c.name, c.vendor)}</span>`)
+    .join('');
+  const extra = passed.length > 3 ? `<span class="tile-more">+${passed.length - 3}</span>` : '';
+  const hue = [...p.name].reduce((h, c) => h + c.charCodeAt(0), 0) % 360;
+  return `
+    <button type="button" class="person-tile" onclick="openPersonProfile(${p.id})">
+      <div class="tile-avatar" style="background: hsl(${hue}, 55%, 35%);">${escapeHtml(personInitials(p.name))}</div>
+      <div class="tile-name">${escapeHtml(p.name)}</div>
+      <div class="tile-sub">${escapeHtml(p.title || '—')}</div>
+      <div class="tile-stats">
+        <span class="tile-stat"><b>${passed.length}</b> passed</span>
+        <span class="tile-dot">·</span>
+        <span class="tile-stat"><b>${p.certs.length}</b> total</span>
+      </div>
+      <div class="tile-badges">${previewBadges}${extra}</div>
+    </button>
+  `;
+}
+
+function openPersonProfile(id) {
+  id = Number(id);
+  const p = state.people.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('modal-root').innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+      <div class="modal modal-wide">
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <h2 class="text-lg font-semibold">${escapeHtml(p.name)}</h2>
+            <div class="text-sm" style="color: var(--muted);">
+              ${escapeHtml(p.title || '—')} · ${escapeHtml(p.department || '—')} · ${escapeHtml(p.office || '—')}
+              ${p.manager ? ' · Manager: ' + escapeHtml(p.manager) : ''}
+              ${p.email ? ' · ' + escapeHtml(p.email) : ''}
+            </div>
+          </div>
+          <button onclick="closeModal()" class="text-xl" style="color: var(--muted);">×</button>
+        </div>
+        ${personCardBody(p)}
+        <div class="flex justify-end gap-2 mt-6">
+          <button class="px-3 py-2 rounded border" style="color:#991B1B;" onclick="deletePerson(${p.id})">Delete person</button>
+          <button class="px-3 py-2 rounded border" onclick="openPerson(${p.id})">Edit details</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function personCardBody(p) {
   const passed = p.certs.filter(c => c.status === 'Passed');
   const wallHtml = passed.length === 0 ? '' : `
     <div class="trophy-wall">
@@ -451,52 +505,35 @@ function personCard(p) {
     </div>
   `;
   return `
-    <div class="card">
-      <div class="flex justify-between items-start mb-2">
-        <div>
-          <div class="text-lg font-semibold">${escapeHtml(p.name)}</div>
-          <div class="text-sm" style="color: var(--muted);">
-            ${escapeHtml(p.title || '—')} · ${escapeHtml(p.office || '—')}
-            ${p.manager ? ' · Manager: ' + escapeHtml(p.manager) : ''}
-            ${p.email ? ' · ' + escapeHtml(p.email) : ''}
-          </div>
-        </div>
-        <div class="flex gap-2">
-          <button class="text-sm px-3 py-1 rounded border" onclick="openPerson(${p.id})">Edit</button>
-          <button class="text-sm px-3 py-1 rounded border" style="color:#991B1B;" onclick="deletePerson(${p.id})">Delete</button>
-        </div>
+    ${wallHtml}
+    <div class="mt-3">
+      <div class="flex justify-between items-center mb-2">
+        <div class="text-sm font-medium">Certifications (${p.certs.length})</div>
+        <button class="text-sm btn-accent px-3 py-1 rounded" onclick="openCert(${p.id}, null)">+ Add Cert</button>
       </div>
-
-      ${wallHtml}
-
-      <div class="mt-3">
-        <div class="flex justify-between items-center mb-2">
-          <div class="text-sm font-medium">Certifications (${p.certs.length})</div>
-          <button class="text-sm btn-accent px-3 py-1 rounded" onclick="openCert(${p.id}, null)">+ Add Cert</button>
-        </div>
-        ${p.certs.length === 0
-          ? '<div class="text-sm" style="color: var(--muted);">No certs yet.</div>'
-          : `<table class="w-full text-sm">
-              <thead>
-                <tr style="color: var(--muted); text-align: left;">
-                  <th class="py-1">Cert</th>
-                  <th class="py-1">Price</th>
-                  <th class="py-1">Vendor</th>
-                  <th class="py-1">Status</th>
-                  <th class="py-1">Date</th>
-                  <th class="py-1">Expires</th>
-                  <th class="py-1"></th>
-                </tr>
-              </thead>
-              <tbody>
-                ${p.certs.map(c => rowCert(p, c)).join('')}
-              </tbody>
-            </table>`
-        }
-      </div>
+      ${p.certs.length === 0
+        ? '<div class="text-sm" style="color: var(--muted);">No certs yet.</div>'
+        : `<table class="w-full text-sm">
+            <thead>
+              <tr style="color: var(--muted); text-align: left;">
+                <th class="py-1">Cert</th>
+                <th class="py-1">Price</th>
+                <th class="py-1">Vendor</th>
+                <th class="py-1">Status</th>
+                <th class="py-1">Date</th>
+                <th class="py-1">Expires</th>
+                <th class="py-1"></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${p.certs.map(c => rowCert(p, c)).join('')}
+            </tbody>
+          </table>`
+      }
     </div>
   `;
 }
+
 
 function rowCert(p, c) {
   const dateCell = c.status === 'Passed' ? fmtDate(c.passedDate)

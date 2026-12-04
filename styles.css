@@ -238,6 +238,98 @@ button, label.cursor-pointer, .tab-btn {
   flex: none;
 }
 
+/* People grid of square tiles */
+.people-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+}
+.person-tile {
+  aspect-ratio: 1 / 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.08s, box-shadow 0.12s, border-color 0.12s;
+  box-shadow: var(--shadow-xs);
+  font-family: inherit;
+  color: inherit;
+}
+.person-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
+}
+.tile-avatar {
+  width: 56px; height: 56px;
+  border-radius: 9999px;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+.tile-name {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.2;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.tile-sub {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.2;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+.tile-stats {
+  display: flex; gap: 6px;
+  font-size: 11px;
+  color: var(--text-2);
+  margin-top: auto;
+}
+.tile-stats b { color: var(--text); font-weight: 700; }
+.tile-dot { color: var(--muted); }
+.tile-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+.tile-badge .cert-logo,
+.tile-badge .vendor-logo,
+.tile-badge .vendor-chip {
+  width: 22px; height: 22px;
+  border-radius: 5px;
+  padding: 1px;
+  box-shadow: 0 1px 2px rgba(10,10,10,0.1);
+}
+.tile-more {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* Wide modal for person profile */
+.modal-wide { max-width: 760px; width: 94vw; }
+
 /* Trophy wall (passed certs under person profile) */
 .trophy-wall {
   display: flex;
