@@ -1,6 +1,7 @@
 // LogicalisSkillCentre — vanilla JS frontend, PHP+MariaDB backend
 const state = {
   people: [],
+  roadmaps: [],
   activeTab: 'overview',
   editingPersonId: null,
   editingCert: null,
@@ -8,7 +9,8 @@ const state = {
   progressDept: '',
   expiringDept: '',
   skillsDept: '',
-  kpiFilters: { department: '', status: '' }
+  kpiFilters: { department: '', status: '' },
+  roadmapFilters: { department: '', role: '' }
 };
 
 // ---------- API client ----------
@@ -27,8 +29,17 @@ async function api(url, opts = {}) {
 }
 
 async function reloadPeople() {
-  state.people = await api('api/people.php');
+  const [people, roadmaps] = await Promise.all([
+    api('api/people.php'),
+    api('api/roadmap.php').catch(() => [])
+  ]);
+  state.people = people;
+  state.roadmaps = Array.isArray(roadmaps) ? roadmaps : [];
   render();
+}
+
+function roadmapFor(personId) {
+  return state.roadmaps.find(r => Number(r.person_id) === Number(personId)) || null;
 }
 
 // ---------- Helpers ----------
@@ -135,6 +146,7 @@ function render() {
   renderExpiring();
   renderKpis();
   renderSkills();
+  renderRoadmaps();
   renderSummary();
   if (state.activeTab === 'overview') renderOverview();
 }
@@ -174,19 +186,20 @@ function countBy(arr, keyFn) {
 function renderOverview() {
   if (typeof Chart === 'undefined') return;
   const allCerts = state.people.flatMap(p => p.certs.map(c => ({ c, p })));
+  const passedCerts = allCerts.filter(x => x.c.status === 'Passed');
 
-  // Vendor
-  const byVendor = countBy(allCerts, x => x.c.vendor);
+  // Vendor (passed certs only)
+  const byVendor = countBy(passedCerts, x => x.c.vendor);
   renderChart('chart-vendor', 'bar', {
     labels: [...byVendor.keys()],
-    datasets: [{ label: 'Certs', data: [...byVendor.values()], backgroundColor: PALETTE[0], borderRadius: 4 }]
+    datasets: [{ label: 'Passes', data: [...byVendor.values()], backgroundColor: PALETTE[0], borderRadius: 4 }]
   }, { plugins: { legend: { display: false } } });
 
-  // Department
-  const byDept = countBy(state.people, p => p.department);
+  // Passes per department
+  const byDept = countBy(passedCerts, x => x.p.department);
   renderChart('chart-department', 'bar', {
     labels: [...byDept.keys()],
-    datasets: [{ label: 'People', data: [...byDept.values()], backgroundColor: PALETTE[1], borderRadius: 4 }]
+    datasets: [{ label: 'Passes', data: [...byDept.values()], backgroundColor: PALETTE[2], borderRadius: 4 }]
   }, { indexAxis: 'y', plugins: { legend: { display: false } } });
 
   // KPI Status
@@ -203,6 +216,51 @@ function renderOverview() {
     labels: [...byStatus.keys()],
     datasets: [{ data: [...byStatus.values()], backgroundColor: PALETTE, borderWidth: 0 }]
   }, { cutout: '65%', plugins: { legend: { position: 'bottom' } } });
+
+  // Expiry timeline — next 12 months
+  const now = new Date();
+  const buckets = [];
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    buckets.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+                   label: d.toLocaleString('en', { month: 'short', year: '2-digit' }),
+                   count: 0 });
+  }
+  const bucketMap = new Map(buckets.map(b => [b.key, b]));
+  passedCerts.forEach(x => {
+    if (!x.c.expiryDate) return;
+    const key = x.c.expiryDate.slice(0, 7);
+    const b = bucketMap.get(key);
+    if (b) b.count++;
+  });
+  renderChart('chart-expiry', 'bar', {
+    labels: buckets.map(b => b.label),
+    datasets: [{ label: 'Expiring', data: buckets.map(b => b.count),
+                 backgroundColor: buckets.map((_, i) => i < 3 ? '#D7141A' : i < 6 ? '#B45309' : '#4B5563'),
+                 borderRadius: 4 }]
+  }, { plugins: { legend: { display: false } } });
+
+  // Top performers
+  const tpBox = document.getElementById('top-performers');
+  if (tpBox) {
+    const scored = state.people
+      .map(p => ({ p, passed: p.certs.filter(c => c.status === 'Passed').length }))
+      .filter(x => x.passed > 0)
+      .sort((a, b) => b.passed - a.passed)
+      .slice(0, 10);
+    if (scored.length === 0) {
+      tpBox.innerHTML = `<div style="color: var(--muted);">No passed certs yet.</div>`;
+    } else {
+      const max = scored[0].passed;
+      tpBox.innerHTML = scored.map(({ p, passed }) => `
+        <div class="tp-row" onclick="openPersonProfile(${p.id})" style="cursor:pointer;">
+          <div class="tp-name">${escapeHtml(p.name)}</div>
+          <div class="tp-bar"><div class="tp-bar-fill" style="width: ${(passed / max) * 100}%;"></div></div>
+          <div class="tp-count">${passed}</div>
+        </div>
+      `).join('');
+    }
+  }
 }
 
 function renderChart(id, type, data, extraOpts = {}) {
@@ -365,10 +423,23 @@ function renderSummary() {
       return d !== null && d >= 0 && d <= 90;
     }).length, 0);
 
+  const yearStart = `${new Date().getFullYear()}-01-01`;
+  let passedYtd = 0, finishedAttempts = 0, passedAll = 0;
+  state.people.forEach(p => p.certs.forEach(c => {
+    if (c.status === 'Passed' && c.passedDate && c.passedDate >= yearStart) passedYtd++;
+    if (c.status === 'Passed' || c.status === 'Failed') finishedAttempts++;
+    if (c.status === 'Passed') passedAll++;
+  }));
+  const passRate = finishedAttempts === 0 ? 0 : Math.round((passedAll / finishedAttempts) * 100);
+
   document.getElementById('stat-people').textContent = total;
   document.getElementById('stat-certs').textContent = certsCount;
   document.getElementById('stat-progress').textContent = inProgress;
   document.getElementById('stat-expiring').textContent = expiring;
+  const pYtd = document.getElementById('stat-passed-ytd');
+  const pRate = document.getElementById('stat-pass-rate');
+  if (pYtd)  pYtd.textContent  = passedYtd;
+  if (pRate) pRate.textContent = `${passRate}%`;
 }
 
 function mostRecentExamDate(p) {
@@ -512,6 +583,7 @@ function personCardBody(p) {
   `;
   return `
     ${wallHtml}
+    ${roadmapBlockForProfile(p)}
     <div class="mt-3">
       <div class="flex justify-between items-center mb-2">
         <div class="text-sm font-medium">Certifications (${p.certs.length})</div>
@@ -1291,6 +1363,8 @@ function populateFilterSelects() {
   fillSelect('expiring-dept-filter',depts,    'All departments', state.expiringDept);
   fillSelect('skills-dept-filter',  depts,    'All departments', state.skillsDept);
   fillSelect('kpi-dept-filter',     depts,    'All departments', state.kpiFilters.department);
+  fillSelect('roadmap-dept-filter', depts,    'All departments', state.roadmapFilters.department);
+  fillSelect('roadmap-role-filter', window.CONFIG.titles || [], 'All target roles', state.roadmapFilters.role);
   const sortSel = document.getElementById('sort-by');
   if (sortSel) sortSel.value = state.peopleFilters.sortBy;
 }
@@ -1518,8 +1592,282 @@ async function renderLogs() {
 function switchTab(name) {
   state.activeTab = name;
   render();
-  if (name === 'users') renderUsers();
-  if (name === 'logs')  renderLogs();
+  if (name === 'users')     renderUsers();
+  if (name === 'logs')      renderLogs();
+  if (name === 'roadmaps')  renderRoadmaps();
+}
+
+// ---------- Roadmaps ----------
+const TIMELINE_LABELS = { '6m': '6 months', '12m': '12 months', '24m': '24 months' };
+const TIMELINE_CAPS   = { '6m': 3, '12m': 6, '24m': 10 };
+
+function generateRoadmapSteps(person, targetRole, timeline, vendorFocus) {
+  const paths     = window.CONFIG.skillPaths || {};
+  const baselines = window.CONFIG.departmentBaselines || {};
+  const passed    = new Set(person.certs.filter(c => c.status === 'Passed').map(c => c.name));
+  const inFlight  = new Set(person.certs.filter(c => c.status === 'Booked' || c.status === 'Studying').map(c => c.name));
+  const steps = [];
+  const seen = new Set();
+  const push = (name, reason) => {
+    if (!name || passed.has(name) || inFlight.has(name) || seen.has(name)) return;
+    const vendor = vendorOf(name) || '';
+    if (vendorFocus && vendor !== vendorFocus) return;
+    seen.add(name);
+    steps.push({ cert: name, vendor, reason });
+  };
+
+  // 1) Department baselines missing
+  (baselines[person.department] || []).forEach(n => push(n, `${person.department} baseline`));
+
+  // 2) Walk skill paths from what they already have
+  const walk = (from, depth) => {
+    if (depth > 3) return;
+    (paths[from] || []).forEach(next => {
+      push(next, `Next after ${from}`);
+      walk(next, depth + 1);
+    });
+  };
+  [...passed, ...inFlight].forEach(n => walk(n, 0));
+
+  // 3) Baselines of the target role's department (if different)
+  if (targetRole) {
+    Object.entries(baselines).forEach(([dept, certs]) => {
+      if (dept === person.department) return;
+      certs.forEach(n => push(n, `Common for ${dept}`));
+    });
+  }
+
+  const cap = TIMELINE_CAPS[timeline] || 6;
+  return steps.slice(0, cap).map((s, i) => ({
+    order: i + 1,
+    ...s,
+    estMonths: Math.max(1, Math.round(((parseInt(timeline) || 12) / Math.min(steps.length, cap))))
+  }));
+}
+
+function roadmapBlockForProfile(p) {
+  const r = roadmapFor(p.id);
+  if (!r) {
+    return `
+      <div class="roadmap-block mt-3">
+        <div class="roadmap-header">
+          <h3>Career Roadmap</h3>
+          <button class="text-sm btn-accent px-3 py-1 rounded" onclick="openRoadmapModal(${p.id})">+ Create roadmap</button>
+        </div>
+        <div class="text-sm" style="color: var(--muted);">No roadmap set yet. Create one to plot the next 6–24 months of certifications.</div>
+      </div>`;
+  }
+  const steps = Array.isArray(r.steps) ? r.steps : [];
+  const timelineLbl = TIMELINE_LABELS[r.target_timeline] || r.target_timeline || '—';
+  return `
+    <div class="roadmap-block mt-3">
+      <div class="roadmap-header">
+        <h3>Career Roadmap</h3>
+        <div class="flex gap-2">
+          <button class="text-sm px-3 py-1 rounded border" onclick="openRoadmapModal(${p.id})">Edit</button>
+          <button class="text-sm px-3 py-1 rounded border" style="color:#991B1B;" onclick="deleteRoadmap(${p.id})">Clear</button>
+        </div>
+      </div>
+      <div class="roadmap-meta">
+        <span><strong>Target:</strong> ${escapeHtml(r.target_role || '—')}</span>
+        <span><strong>Timeline:</strong> ${escapeHtml(timelineLbl)}</span>
+        ${r.vendor_focus ? `<span><strong>Focus:</strong> ${escapeHtml(r.vendor_focus)}</span>` : ''}
+      </div>
+      ${steps.length === 0
+        ? '<div class="text-sm" style="color: var(--muted);">No steps generated — click Edit to regenerate.</div>'
+        : `<ol class="roadmap-steps">
+            ${steps.map(s => `
+              <li>
+                <div class="step-num">${s.order}</div>
+                <div class="step-body">
+                  <div class="step-cert">${certBadge(s.cert, s.vendor)}<span>${escapeHtml(s.cert)}</span></div>
+                  <div class="step-reason">${escapeHtml(s.reason || '')} · ~${s.estMonths || 1} mo</div>
+                </div>
+              </li>
+            `).join('')}
+          </ol>`}
+      ${r.notes ? `<div class="roadmap-notes text-sm mt-2">${escapeHtml(r.notes)}</div>` : ''}
+    </div>
+  `;
+}
+
+function openRoadmapModal(personId) {
+  personId = Number(personId);
+  const p = state.people.find(x => x.id === personId);
+  if (!p) return;
+  const existing = roadmapFor(personId) || {};
+  const titles = window.CONFIG.titles || [];
+  const vendors = window.CONFIG.vendors || [];
+  const opt = (v, cur) => `<option value="${escapeAttr(v)}" ${v === cur ? 'selected' : ''}>${escapeHtml(v)}</option>`;
+  document.getElementById('modal-root').innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <div class="flex justify-between items-start mb-4">
+          <h2 class="text-lg font-semibold">Roadmap · ${escapeHtml(p.name)}</h2>
+          <button onclick="closeModal()" class="text-xl" style="color: var(--muted);">×</button>
+        </div>
+        <div class="grid gap-3">
+          <label class="text-sm">Target role
+            <select id="rm-role" class="select mt-1" onchange="previewRoadmap(${p.id})">
+              <option value="">(none)</option>
+              ${titles.map(t => opt(t, existing.target_role || '')).join('')}
+            </select>
+          </label>
+          <label class="text-sm">Timeline
+            <select id="rm-timeline" class="select mt-1" onchange="previewRoadmap(${p.id})">
+              <option value="6m"  ${existing.target_timeline === '6m'  ? 'selected' : ''}>6 months</option>
+              <option value="12m" ${(existing.target_timeline || '12m') === '12m' ? 'selected' : ''}>12 months</option>
+              <option value="24m" ${existing.target_timeline === '24m' ? 'selected' : ''}>24 months</option>
+            </select>
+          </label>
+          <label class="text-sm">Vendor focus (optional)
+            <select id="rm-focus" class="select mt-1" onchange="previewRoadmap(${p.id})">
+              <option value="">Any</option>
+              ${vendors.map(v => opt(v, existing.vendor_focus || '')).join('')}
+            </select>
+          </label>
+          <label class="text-sm">Notes
+            <textarea id="rm-notes" class="input mt-1" rows="3" placeholder="Why this path, mentors, budget, etc.">${escapeHtml(existing.notes || '')}</textarea>
+          </label>
+          <div id="rm-preview" class="roadmap-preview"></div>
+        </div>
+        <div class="flex justify-end gap-2 mt-6">
+          <button class="px-3 py-2 rounded border" onclick="previewRoadmap(${p.id})">Preview</button>
+          <button class="px-3 py-2 rounded btn-accent" onclick="saveRoadmap(${p.id})">Save roadmap</button>
+        </div>
+      </div>
+    </div>
+  `;
+  previewRoadmap(p.id);
+}
+
+function readRoadmapForm() {
+  return {
+    role:     document.getElementById('rm-role').value || null,
+    timeline: document.getElementById('rm-timeline').value || '12m',
+    focus:    document.getElementById('rm-focus').value || null,
+    notes:    document.getElementById('rm-notes').value || null
+  };
+}
+
+function previewRoadmap(personId) {
+  const p = state.people.find(x => x.id === Number(personId));
+  if (!p) return;
+  const f = readRoadmapForm();
+  const steps = generateRoadmapSteps(p, f.role, f.timeline, f.focus);
+  const box = document.getElementById('rm-preview');
+  if (!box) return;
+  if (steps.length === 0) {
+    box.innerHTML = `<div class="text-sm" style="color: var(--muted);">No next-step suggestions — this person may already hold the baseline certs or the vendor filter is too tight.</div>`;
+    return;
+  }
+  box.innerHTML = `
+    <div class="text-xs uppercase tracking-wide mb-2" style="color: var(--muted);">Preview (${steps.length} steps)</div>
+    <ol class="roadmap-steps compact">
+      ${steps.map(s => `
+        <li>
+          <div class="step-num">${s.order}</div>
+          <div class="step-body">
+            <div class="step-cert">${certBadge(s.cert, s.vendor)}<span>${escapeHtml(s.cert)}</span></div>
+            <div class="step-reason">${escapeHtml(s.reason)} · ~${s.estMonths} mo</div>
+          </div>
+        </li>`).join('')}
+    </ol>
+  `;
+}
+
+async function saveRoadmap(personId) {
+  personId = Number(personId);
+  const p = state.people.find(x => x.id === personId);
+  if (!p) return;
+  const f = readRoadmapForm();
+  const steps = generateRoadmapSteps(p, f.role, f.timeline, f.focus);
+  try {
+    await api('api/roadmap.php', {
+      method: 'POST',
+      body: {
+        action: 'save',
+        person_id: personId,
+        target_role: f.role,
+        target_timeline: f.timeline,
+        vendor_focus: f.focus,
+        notes: f.notes,
+        steps
+      }
+    });
+    closeModal();
+    state.roadmaps = await api('api/roadmap.php').catch(() => state.roadmaps);
+    toast('Roadmap saved', 'success');
+    openPersonProfile(personId);
+    renderRoadmaps();
+  } catch (err) {
+    toast(err.message, 'error', 'Save failed');
+  }
+}
+
+async function deleteRoadmap(personId) {
+  if (!confirm('Clear this roadmap?')) return;
+  try {
+    await api('api/roadmap.php', { method: 'POST', body: { action: 'delete', person_id: Number(personId) } });
+    state.roadmaps = state.roadmaps.filter(r => Number(r.person_id) !== Number(personId));
+    toast('Roadmap cleared', 'info');
+    openPersonProfile(personId);
+    renderRoadmaps();
+  } catch (err) {
+    toast(err.message, 'error', 'Delete failed');
+  }
+}
+
+function renderRoadmaps() {
+  const box = document.getElementById('roadmaps-list');
+  if (!box) return;
+  const f = state.roadmapFilters;
+  const rows = state.roadmaps
+    .filter(r => !f.department || (r.department || '') === f.department)
+    .filter(r => !f.role       || (r.target_role || '') === f.role);
+
+  if (state.roadmaps.length === 0) {
+    box.innerHTML = `<div class="card text-center" style="color: var(--muted);">No roadmaps yet. Open any person's profile and click "Create roadmap".</div>`;
+    return;
+  }
+  if (rows.length === 0) {
+    box.innerHTML = `<div class="card text-center" style="color: var(--muted);">No roadmaps match the filter.</div>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="card">
+      <table class="w-full text-sm">
+        <thead>
+          <tr style="color: var(--muted); text-align: left;">
+            <th class="py-2">Person</th>
+            <th class="py-2">Department</th>
+            <th class="py-2">Target role</th>
+            <th class="py-2">Timeline</th>
+            <th class="py-2">Focus</th>
+            <th class="py-2">Next step</th>
+            <th class="py-2">Updated</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(r => {
+            const steps = Array.isArray(r.steps) ? r.steps : [];
+            const next = steps[0] ? steps[0].cert : '—';
+            return `
+              <tr style="border-top: 1px solid var(--border); cursor:pointer;" onclick="openPersonProfile(${r.person_id})">
+                <td class="py-2 font-medium">${escapeHtml(r.person_name)}</td>
+                <td class="py-2">${escapeHtml(r.department || '—')}</td>
+                <td class="py-2">${escapeHtml(r.target_role || '—')}</td>
+                <td class="py-2">${escapeHtml(TIMELINE_LABELS[r.target_timeline] || r.target_timeline || '—')}</td>
+                <td class="py-2">${escapeHtml(r.vendor_focus || '—')}</td>
+                <td class="py-2">${escapeHtml(next)}</td>
+                <td class="py-2" style="color: var(--muted);">${fmtDate((r.updated_at || '').slice(0, 10))}</td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
@@ -1538,6 +1886,8 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('skills-dept-filter').addEventListener('change', e => { state.skillsDept = e.target.value; render(); });
   document.getElementById('kpi-dept-filter').addEventListener('change', e => { state.kpiFilters.department = e.target.value; render(); });
   document.getElementById('kpi-status-filter').addEventListener('change', e => { state.kpiFilters.status = e.target.value; render(); });
+  document.getElementById('roadmap-dept-filter')?.addEventListener('change', e => { state.roadmapFilters.department = e.target.value; renderRoadmaps(); });
+  document.getElementById('roadmap-role-filter')?.addEventListener('change', e => { state.roadmapFilters.role = e.target.value; renderRoadmaps(); });
   document.getElementById('add-person-btn').addEventListener('click', () => openPerson(null));
   document.getElementById('export-btn').addEventListener('click', exportData);
   document.getElementById('export-xlsx-btn').addEventListener('click', exportExcel);

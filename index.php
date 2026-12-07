@@ -60,7 +60,7 @@ $csrf = csrf_token();
   </header>
 
   <section class="max-w-7xl mx-auto px-6 pt-6">
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 md:grid-cols-6 gap-4">
       <div class="card">
         <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">People</div>
         <div class="text-3xl font-semibold mt-1" id="stat-people">0</div>
@@ -68,6 +68,14 @@ $csrf = csrf_token();
       <div class="card">
         <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">Total certs</div>
         <div class="text-3xl font-semibold mt-1" id="stat-certs">0</div>
+      </div>
+      <div class="card">
+        <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">Passed YTD</div>
+        <div class="text-3xl font-semibold mt-1" style="color:#047857;" id="stat-passed-ytd">0</div>
+      </div>
+      <div class="card">
+        <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">Pass rate</div>
+        <div class="text-3xl font-semibold mt-1" id="stat-pass-rate">0%</div>
       </div>
       <div class="card">
         <div class="text-xs uppercase tracking-wide" style="color: var(--muted);">In progress</div>
@@ -88,6 +96,7 @@ $csrf = csrf_token();
       <button class="tab-btn" data-tab="expiring">Expiring Soon</button>
       <button class="tab-btn" data-tab="kpis">KPIs</button>
       <button class="tab-btn" data-tab="skills">Skill Gaps</button>
+      <button class="tab-btn" data-tab="roadmaps">Roadmaps</button>
       <button class="tab-btn" data-tab="users">Users</button>
       <button class="tab-btn" data-tab="logs">Logs</button>
     </div>
@@ -98,9 +107,14 @@ $csrf = csrf_token();
     <section class="tab-panel" data-tab="overview">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="chart-card"><h4>Certs by Vendor</h4><div class="chart-wrap"><canvas id="chart-vendor"></canvas></div></div>
-        <div class="chart-card"><h4>Certs by Department</h4><div class="chart-wrap"><canvas id="chart-department"></canvas></div></div>
+        <div class="chart-card"><h4>Passes by Department</h4><div class="chart-wrap"><canvas id="chart-department"></canvas></div></div>
         <div class="chart-card"><h4>KPI Status</h4><div class="chart-wrap"><canvas id="chart-kpi"></canvas></div></div>
         <div class="chart-card"><h4>Cert Status Breakdown</h4><div class="chart-wrap"><canvas id="chart-status"></canvas></div></div>
+        <div class="chart-card"><h4>Expiry Timeline (next 12 months)</h4><div class="chart-wrap"><canvas id="chart-expiry"></canvas></div></div>
+        <div class="chart-card">
+          <h4>Top Performers</h4>
+          <div id="top-performers" class="text-sm"></div>
+        </div>
       </div>
     </section>
 
@@ -162,6 +176,14 @@ $csrf = csrf_token();
       <div id="expiring-list"></div>
     </section>
 
+    <section class="tab-panel" data-tab="roadmaps" style="display:none;">
+      <div class="filter-bar">
+        <select class="select filter-select" id="roadmap-dept-filter"><option value="">All departments</option></select>
+        <select class="select filter-select" id="roadmap-role-filter"><option value="">All target roles</option></select>
+      </div>
+      <div id="roadmaps-list"></div>
+    </section>
+
     <section class="tab-panel" data-tab="users" style="display:none;">
       <div class="flex justify-between items-center mb-3">
         <div class="text-sm" style="color: var(--muted);">Admins who can sign in to SkillCentre.</div>
@@ -187,6 +209,8 @@ $csrf = csrf_token();
           <option value="user_create">user_create</option>
           <option value="user_delete">user_delete</option>
           <option value="user_password_reset">user_password_reset</option>
+          <option value="roadmap_save">roadmap_save</option>
+          <option value="roadmap_delete">roadmap_delete</option>
         </select>
         <input id="logs-user-filter" class="input" placeholder="Filter by username" style="max-width: 220px;">
         <button id="logs-refresh" class="text-sm px-3 py-2 rounded border">Refresh</button>
