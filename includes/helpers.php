@@ -61,3 +61,14 @@ function clean_decimal($v): ?string {
     if (!is_numeric($v)) return null;
     return number_format((float)$v, 2, '.', '');
 }
+
+function send_security_headers(): void {
+    if (headers_sent()) return;
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: same-origin');
+    header('Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()');
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+}

@@ -100,7 +100,8 @@ function certBadge(certName, vendor) {
   if (file) {
     const v = vendor || (cat && cat.vendor) || '';
     return `<img src="assets/certs/${file}" alt="${escapeAttr(certName)}" class="cert-logo" title="${escapeAttr(certName)}"
-             onerror="this.replaceWith(vendorChipFor('${escapeAttr(v)}'))">`;
+             data-vendor-fallback="${escapeAttr(v)}"
+             onerror="this.replaceWith(vendorChipFor(this.dataset.vendorFallback))">`;
   }
   return vendorBadge(vendor || (cat && cat.vendor) || '');
 }
@@ -110,7 +111,8 @@ function vendorBadge(vendor) {
   const file = VENDOR_LOGOS[name];
   if (file && !_logoMissing.has(file)) {
     return `<img src="assets/vendors/${file}" alt="${escapeAttr(name)}" class="vendor-logo" title="${escapeAttr(name)}"
-             onerror="this.replaceWith(vendorChipFor('${escapeAttr(name)}'))">`;
+             data-vendor-fallback="${escapeAttr(name)}"
+             onerror="this.replaceWith(vendorChipFor(this.dataset.vendorFallback))">`;
   }
   return vendorChipHtml(name);
 }
@@ -1462,8 +1464,8 @@ async function renderUsers() {
                 <td class="py-2">${escapeHtml(u.created_at || '—')}</td>
                 <td class="py-2">${escapeHtml(u.last_login_at || '—')}</td>
                 <td class="py-2 text-right">
-                  <button class="text-xs px-2 py-1 rounded border" onclick="resetUserPassword(${u.id}, '${escapeAttr(u.username)}')">Reset password</button>
-                  ${u.self ? '' : `<button class="text-xs px-2 py-1 rounded border" style="color:#991B1B;" onclick="deleteUser(${u.id}, '${escapeAttr(u.username)}')">Delete</button>`}
+                  <button class="text-xs px-2 py-1 rounded border" data-uid="${u.id}" data-uname="${escapeAttr(u.username)}" onclick="resetUserPassword(this.dataset.uid, this.dataset.uname)">Reset password</button>
+                  ${u.self ? '' : `<button class="text-xs px-2 py-1 rounded border" style="color:#991B1B;" data-uid="${u.id}" data-uname="${escapeAttr(u.username)}" onclick="deleteUser(this.dataset.uid, this.dataset.uname)">Delete</button>`}
                 </td>
               </tr>
             `).join('')}
