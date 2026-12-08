@@ -103,6 +103,88 @@ window.CONFIG = {
     "NSE 6":           ["NSE 7"]
   },
 
+  // South African public universities + major private institutions.
+  // Add more as needed (TVET colleges, international institutions, etc).
+  universities: [
+    "University of Cape Town (UCT)",
+    "University of the Witwatersrand (Wits)",
+    "Stellenbosch University",
+    "University of Pretoria (UP)",
+    "University of KwaZulu-Natal (UKZN)",
+    "University of Johannesburg (UJ)",
+    "Rhodes University",
+    "North-West University (NWU)",
+    "University of the Free State (UFS)",
+    "Nelson Mandela University (NMU)",
+    "University of Western Cape (UWC)",
+    "University of South Africa (UNISA)",
+    "Tshwane University of Technology (TUT)",
+    "Cape Peninsula University of Technology (CPUT)",
+    "Durban University of Technology (DUT)",
+    "Vaal University of Technology (VUT)",
+    "Central University of Technology (CUT)",
+    "Mangosuthu University of Technology (MUT)",
+    "University of Fort Hare",
+    "University of Limpopo",
+    "University of Venda",
+    "University of Zululand",
+    "Walter Sisulu University",
+    "Sefako Makgatho Health Sciences University",
+    "Sol Plaatje University",
+    "University of Mpumalanga",
+    "Belgium Campus",
+    "IIE Varsity College",
+    "IIE Rosebank College",
+    "Boston City Campus",
+    "Damelin",
+    "Richfield Graduate Institute",
+    "Milpark Education",
+    "Regent Business School",
+    "CTI Education Group (Pearson Institute)",
+    "AFDA",
+    "Other"
+  ],
+
+  // Qualification levels per NQF. Use the level string to drive sorting and
+  // comparisons. Add more if needed.
+  qualificationTypes: [
+    "Higher Certificate",
+    "National Diploma",
+    "Advanced Diploma",
+    "BTech",
+    "Bachelor's Degree",
+    "Honours",
+    "Postgraduate Diploma",
+    "Master's Degree",
+    "MBA",
+    "PhD / Doctorate",
+    "Short Course / Certificate",
+    "Other"
+  ],
+
+  // Common fields of study. Admins can also free-type a custom field at entry time.
+  fieldsOfStudy: [
+    "Computer Science",
+    "Information Technology",
+    "Information Systems",
+    "Software Engineering",
+    "Electrical Engineering",
+    "Computer Engineering",
+    "Data Science",
+    "Artificial Intelligence",
+    "Cybersecurity",
+    "Business Information Systems",
+    "Business Administration",
+    "Management",
+    "Finance",
+    "Accounting",
+    "Marketing",
+    "Human Resources",
+    "Industrial Engineering",
+    "Mechanical Engineering",
+    "Other"
+  ],
+
   // Baseline certs expected for each department — recommended if the person
   // doesn't already hold or isn't working on them.
   departmentBaselines: {

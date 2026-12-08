@@ -14,6 +14,7 @@ if ($method === 'GET') {
     )->fetchAll();
 
     $certsByPerson = [];
+    $qualsByPerson = [];
     if ($people) {
         $certs = db()->query(
             "SELECT id, person_id, name, vendor, status,
@@ -35,6 +36,26 @@ if ($method === 'GET') {
                 'currency'   => $c['currency'] ?? 'ZAR',
             ];
         }
+
+        $quals = db()->query(
+            "SELECT id, person_id, institution, qualification, field_of_study,
+                    qualification_type, year_started, year_completed, status, notes
+             FROM qualifications ORDER BY year_completed DESC, id DESC"
+        )->fetchAll();
+        foreach ($quals as $q) {
+            $pid = (int)$q['person_id'];
+            $qualsByPerson[$pid][] = [
+                'id'                => (int)$q['id'],
+                'institution'       => $q['institution'],
+                'qualification'     => $q['qualification'],
+                'fieldOfStudy'      => $q['field_of_study'] ?? '',
+                'qualificationType' => $q['qualification_type'] ?? '',
+                'yearStarted'       => $q['year_started'] ? (int)$q['year_started'] : null,
+                'yearCompleted'     => $q['year_completed'] ? (int)$q['year_completed'] : null,
+                'status'            => $q['status'],
+                'notes'             => $q['notes'] ?? '',
+            ];
+        }
     }
 
     $out = [];
@@ -53,7 +74,8 @@ if ($method === 'GET') {
                 'startDate' => $p['kpi_start'] ?? '',
                 'deadline'  => $p['kpi_deadline'] ?? '',
             ],
-            'certs' => $certsByPerson[$id] ?? [],
+            'certs'          => $certsByPerson[$id] ?? [],
+            'qualifications' => $qualsByPerson[$id] ?? [],
         ];
     }
     json_response($out);

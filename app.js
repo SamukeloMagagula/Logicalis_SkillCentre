@@ -586,6 +586,7 @@ function personCardBody(p) {
   return `
     ${wallHtml}
     ${roadmapBlockForProfile(p)}
+    ${qualificationsBlockForProfile(p)}
     <div class="mt-3">
       <div class="flex justify-between items-center mb-2">
         <div class="text-sm font-medium">Certifications (${p.certs.length})</div>
@@ -1815,6 +1816,161 @@ async function deleteRoadmap(personId) {
     toast('Roadmap cleared', 'info');
     openPersonProfile(personId);
     renderRoadmaps();
+  } catch (err) {
+    toast(err.message, 'error', 'Delete failed');
+  }
+}
+
+// ---------- Qualifications (academic) ----------
+function qualificationsBlockForProfile(p) {
+  const quals = p.qualifications || [];
+  return `
+    <div class="qual-block mt-3">
+      <div class="qual-header">
+        <h3>Academic Qualifications (${quals.length})</h3>
+        <button class="text-sm btn-accent px-3 py-1 rounded" onclick="openQualificationModal(${p.id}, null)">+ Add qualification</button>
+      </div>
+      ${quals.length === 0
+        ? '<div class="text-sm" style="color: var(--muted);">No qualifications on record.</div>'
+        : `<table class="w-full text-sm qual-table">
+            <thead>
+              <tr style="color: var(--muted); text-align: left;">
+                <th class="py-1">Qualification</th>
+                <th class="py-1">Field</th>
+                <th class="py-1">Institution</th>
+                <th class="py-1">Year</th>
+                <th class="py-1">Status</th>
+                <th class="py-1"></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${quals.map(q => `
+                <tr style="border-top: 1px solid var(--border);">
+                  <td class="py-1 font-medium">${escapeHtml(q.qualification)}${q.qualificationType ? `<div class="text-xs" style="color:var(--muted);">${escapeHtml(q.qualificationType)}</div>` : ''}</td>
+                  <td class="py-1">${escapeHtml(q.fieldOfStudy || '—')}</td>
+                  <td class="py-1">${escapeHtml(q.institution)}</td>
+                  <td class="py-1">${q.yearCompleted || (q.yearStarted ? q.yearStarted + '–' : '—')}</td>
+                  <td class="py-1"><span class="qual-status qual-${(q.status || '').toLowerCase().replace(/\s/g,'-')}">${escapeHtml(q.status || '—')}</span></td>
+                  <td class="py-1 text-right">
+                    <button class="text-xs px-2 py-1 rounded border" onclick="openQualificationModal(${p.id}, ${q.id})">Edit</button>
+                    <button class="text-xs px-2 py-1 rounded border" style="color:#991B1B;" onclick="deleteQualification(${p.id}, ${q.id})">×</button>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`}
+    </div>
+  `;
+}
+
+function openQualificationModal(personId, qualId) {
+  personId = Number(personId);
+  qualId   = qualId === null || qualId === undefined ? null : Number(qualId);
+  const p = state.people.find(x => x.id === personId);
+  if (!p) return;
+  const existing = qualId ? (p.qualifications || []).find(q => q.id === qualId) : null;
+  const unis   = window.CONFIG.universities || [];
+  const types  = window.CONFIG.qualificationTypes || [];
+  const fields = window.CONFIG.fieldsOfStudy || [];
+  const opt = (v, cur) => `<option value="${escapeAttr(v)}" ${v === cur ? 'selected' : ''}>${escapeHtml(v)}</option>`;
+
+  document.getElementById('modal-root').innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <div class="flex justify-between items-start mb-4">
+          <h2 class="text-lg font-semibold">${qualId ? 'Edit' : 'Add'} qualification · ${escapeHtml(p.name)}</h2>
+          <button onclick="closeModal()" class="text-xl" style="color: var(--muted);">×</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <label class="text-sm md:col-span-2">Institution
+            <select id="q-inst" class="select mt-1">
+              <option value="">— select —</option>
+              ${unis.map(u => opt(u, existing?.institution || '')).join('')}
+            </select>
+          </label>
+          <label class="text-sm">Qualification type
+            <select id="q-type" class="select mt-1">
+              <option value="">— select —</option>
+              ${types.map(t => opt(t, existing?.qualificationType || '')).join('')}
+            </select>
+          </label>
+          <label class="text-sm">Qualification name
+            <input id="q-name" class="input mt-1" placeholder="e.g. BSc Computer Science" value="${escapeAttr(existing?.qualification || '')}">
+          </label>
+          <label class="text-sm">Field of study
+            <input id="q-field" class="input mt-1" list="q-field-list" placeholder="e.g. Computer Science" value="${escapeAttr(existing?.fieldOfStudy || '')}">
+            <datalist id="q-field-list">
+              ${fields.map(f => `<option value="${escapeAttr(f)}">`).join('')}
+            </datalist>
+          </label>
+          <label class="text-sm">Status
+            <select id="q-status" class="select mt-1">
+              <option value="Completed" ${(existing?.status || 'Completed') === 'Completed' ? 'selected' : ''}>Completed</option>
+              <option value="In Progress" ${existing?.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+              <option value="Discontinued" ${existing?.status === 'Discontinued' ? 'selected' : ''}>Discontinued</option>
+            </select>
+          </label>
+          <label class="text-sm">Year started
+            <input id="q-start" class="input mt-1" type="number" min="1950" max="2100" value="${existing?.yearStarted || ''}">
+          </label>
+          <label class="text-sm">Year completed
+            <input id="q-end" class="input mt-1" type="number" min="1950" max="2100" value="${existing?.yearCompleted || ''}">
+          </label>
+          <label class="text-sm md:col-span-2">Notes
+            <textarea id="q-notes" class="input mt-1" rows="2">${escapeHtml(existing?.notes || '')}</textarea>
+          </label>
+        </div>
+        <div class="flex justify-between gap-2 mt-6">
+          <div>
+            ${qualId ? `<button class="px-3 py-2 rounded border" style="color:#991B1B;" onclick="deleteQualification(${p.id}, ${qualId})">Delete</button>` : ''}
+          </div>
+          <div class="flex gap-2">
+            <button class="px-3 py-2 rounded border" onclick="closeModal()">Cancel</button>
+            <button class="px-3 py-2 rounded btn-accent" onclick="saveQualification(${p.id}, ${qualId === null ? 'null' : qualId})">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function saveQualification(personId, qualId) {
+  personId = Number(personId);
+  qualId   = qualId === null || qualId === undefined ? null : Number(qualId);
+  const payload = {
+    action:              qualId ? 'update' : 'create',
+    person_id:           personId,
+    institution:         document.getElementById('q-inst').value,
+    qualification:       document.getElementById('q-name').value.trim(),
+    field_of_study:      document.getElementById('q-field').value.trim(),
+    qualification_type:  document.getElementById('q-type').value,
+    year_started:        document.getElementById('q-start').value || 0,
+    year_completed:      document.getElementById('q-end').value || 0,
+    status:              document.getElementById('q-status').value,
+    notes:               document.getElementById('q-notes').value.trim()
+  };
+  if (qualId) payload.id = qualId;
+  if (!payload.institution || !payload.qualification) {
+    toast('Institution and qualification name are required.', 'error');
+    return;
+  }
+  try {
+    await api('api/qualifications.php', { method: 'POST', body: payload });
+    closeModal();
+    toast('Qualification saved.', 'success');
+    await reloadPeople();
+    openPersonProfile(personId);
+  } catch (err) {
+    toast(err.message, 'error', 'Save failed');
+  }
+}
+
+async function deleteQualification(personId, qualId) {
+  if (!confirm('Remove this qualification?')) return;
+  try {
+    await api('api/qualifications.php', { method: 'POST', body: { action: 'delete', id: Number(qualId) } });
+    toast('Qualification removed.', 'info');
+    await reloadPeople();
+    openPersonProfile(Number(personId));
   } catch (err) {
     toast(err.message, 'error', 'Delete failed');
   }

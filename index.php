@@ -213,6 +213,9 @@ $csrf = csrf_token();
           <option value="user_password_reset">user_password_reset</option>
           <option value="roadmap_save">roadmap_save</option>
           <option value="roadmap_delete">roadmap_delete</option>
+          <option value="qualification_create">qualification_create</option>
+          <option value="qualification_update">qualification_update</option>
+          <option value="qualification_delete">qualification_delete</option>
         </select>
         <input id="logs-user-filter" class="input" placeholder="Filter by username" style="max-width: 220px;">
         <button id="logs-refresh" class="text-sm px-3 py-2 rounded border">Refresh</button>
