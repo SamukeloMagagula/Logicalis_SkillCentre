@@ -189,22 +189,75 @@ function renderOverview() {
   if (typeof Chart === 'undefined') return;
   const allCerts = state.people.flatMap(p => p.certs.map(c => ({ c, p })));
   const passedCerts = allCerts.filter(x => x.c.status === 'Passed');
+  const today = new Date();
+  const yearStart = `${today.getFullYear()}-01-01`;
+  const d30 = today.toISOString().slice(0, 10);
+  const d30Plus = new Date(today.getTime() + 30 * 86400000).toISOString().slice(0, 10);
 
-  // Vendor (passed certs only)
+  // ---------- HERO BAND ----------
+  const finished = allCerts.filter(x => x.c.status === 'Passed' || x.c.status === 'Failed').length;
+  const passedAll = passedCerts.length;
+  const passRate = finished === 0 ? 0 : Math.round((passedAll / finished) * 100);
+  const passedYtd = passedCerts.filter(x => x.c.passedDate && x.c.passedDate >= yearStart);
+  const peopleWithPassYtd = new Set(passedYtd.map(x => x.p.id)).size;
+
+  const expiring30 = passedCerts.filter(x => x.c.expiryDate && x.c.expiryDate >= d30 && x.c.expiryDate <= d30Plus);
+  const expiring90 = passedCerts.filter(x => {
+    if (!x.c.expiryDate) return false;
+    const d = daysUntil(x.c.expiryDate);
+    return d !== null && d >= 0 && d <= 90;
+  });
+
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('hero-pass-rate', `${passRate}%`);
+  set('hero-pass-rate-sub', `${passedAll} passed · ${finished} attempts`);
+  set('hero-passed-ytd', passedYtd.length);
+  set('hero-passed-ytd-sub', `across ${peopleWithPassYtd} ${peopleWithPassYtd === 1 ? 'person' : 'people'}`);
+  set('hero-expiring-30', expiring30.length);
+  set('hero-expiring-30-sub', `${expiring90.length} in next 90 days`);
+
+  // ---------- TREND: passes per month, last 12 months ----------
+  const trendBuckets = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+    trendBuckets.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+                        label: d.toLocaleString('en', { month: 'short', year: '2-digit' }),
+                        count: 0 });
+  }
+  const trendMap = new Map(trendBuckets.map(b => [b.key, b]));
+  passedCerts.forEach(x => {
+    if (!x.c.passedDate) return;
+    const b = trendMap.get(x.c.passedDate.slice(0, 7));
+    if (b) b.count++;
+  });
+  renderChart('chart-passes-trend', 'line', {
+    labels: trendBuckets.map(b => b.label),
+    datasets: [{
+      label: 'Passes',
+      data: trendBuckets.map(b => b.count),
+      borderColor: '#D7141A',
+      backgroundColor: 'rgba(215, 20, 26, 0.12)',
+      fill: true,
+      tension: 0.35,
+      pointRadius: 3,
+      pointBackgroundColor: '#D7141A',
+      borderWidth: 2
+    }]
+  }, { plugins: { legend: { display: false } } });
+
+  // ---------- 2x2 charts ----------
   const byVendor = countBy(passedCerts, x => x.c.vendor);
   renderChart('chart-vendor', 'bar', {
     labels: [...byVendor.keys()],
     datasets: [{ label: 'Passes', data: [...byVendor.values()], backgroundColor: PALETTE[0], borderRadius: 4 }]
   }, { plugins: { legend: { display: false } } });
 
-  // Passes per department
   const byDept = countBy(passedCerts, x => x.p.department);
   renderChart('chart-department', 'bar', {
     labels: [...byDept.keys()],
     datasets: [{ label: 'Passes', data: [...byDept.values()], backgroundColor: PALETTE[2], borderRadius: 4 }]
   }, { indexAxis: 'y', plugins: { legend: { display: false } } });
 
-  // KPI Status
   const kpiCounts = { Achieved: 0, 'On Track': 0, 'At Risk': 0, Missed: 0 };
   state.people.forEach(p => { kpiCounts[kpiFor(p).status]++; });
   renderChart('chart-kpi', 'doughnut', {
@@ -212,37 +265,37 @@ function renderOverview() {
     datasets: [{ data: Object.values(kpiCounts), backgroundColor: ['#047857', '#4B5563', '#B45309', '#991B1B'], borderWidth: 0 }]
   }, { cutout: '65%', plugins: { legend: { position: 'bottom' } } });
 
-  // Cert Status
-  const byStatus = countBy(allCerts, x => x.c.status);
-  renderChart('chart-status', 'doughnut', {
-    labels: [...byStatus.keys()],
-    datasets: [{ data: [...byStatus.values()], backgroundColor: PALETTE, borderWidth: 0 }]
-  }, { cutout: '65%', plugins: { legend: { position: 'bottom' } } });
-
-  // Expiry timeline — next 12 months
-  const now = new Date();
-  const buckets = [];
+  // Expiry timeline
+  const expBuckets = [];
   for (let i = 0; i < 12; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
-    buckets.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
-                   label: d.toLocaleString('en', { month: 'short', year: '2-digit' }),
-                   count: 0 });
+    const d = new Date(today.getFullYear(), today.getMonth() + i, 1);
+    expBuckets.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+                      label: d.toLocaleString('en', { month: 'short', year: '2-digit' }),
+                      count: 0 });
   }
-  const bucketMap = new Map(buckets.map(b => [b.key, b]));
+  const expMap = new Map(expBuckets.map(b => [b.key, b]));
   passedCerts.forEach(x => {
     if (!x.c.expiryDate) return;
-    const key = x.c.expiryDate.slice(0, 7);
-    const b = bucketMap.get(key);
+    const b = expMap.get(x.c.expiryDate.slice(0, 7));
     if (b) b.count++;
   });
   renderChart('chart-expiry', 'bar', {
-    labels: buckets.map(b => b.label),
-    datasets: [{ label: 'Expiring', data: buckets.map(b => b.count),
-                 backgroundColor: buckets.map((_, i) => i < 3 ? '#D7141A' : i < 6 ? '#B45309' : '#4B5563'),
+    labels: expBuckets.map(b => b.label),
+    datasets: [{ label: 'Expiring', data: expBuckets.map(b => b.count),
+                 backgroundColor: expBuckets.map((_, i) => i < 3 ? '#D7141A' : i < 6 ? '#B45309' : '#4B5563'),
                  borderRadius: 4 }]
   }, { plugins: { legend: { display: false } } });
 
-  // Top performers
+  // ---------- TALENT: qualifications chart ----------
+  const allQuals = state.people.flatMap(p => p.qualifications || []);
+  const byInst = countBy(allQuals, q => q.institution);
+  const topInst = [...byInst.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+  renderChart('chart-qualifications', 'bar', {
+    labels: topInst.map(([k]) => k),
+    datasets: [{ label: 'People', data: topInst.map(([, v]) => v), backgroundColor: PALETTE[4], borderRadius: 4 }]
+  }, { indexAxis: 'y', plugins: { legend: { display: false } } });
+
+  // ---------- Top performers ----------
   const tpBox = document.getElementById('top-performers');
   if (tpBox) {
     const scored = state.people
@@ -255,7 +308,7 @@ function renderOverview() {
     } else {
       const max = scored[0].passed;
       tpBox.innerHTML = scored.map(({ p, passed }) => `
-        <div class="tp-row" onclick="openPersonProfile(${p.id})" style="cursor:pointer;">
+        <div class="tp-row" data-pid="${p.id}" onclick="openPersonProfile(this.dataset.pid)" style="cursor:pointer;">
           <div class="tp-name">${escapeHtml(p.name)}</div>
           <div class="tp-bar"><div class="tp-bar-fill" style="width: ${(passed / max) * 100}%;"></div></div>
           <div class="tp-count">${passed}</div>
@@ -263,6 +316,63 @@ function renderOverview() {
       `).join('');
     }
   }
+
+  // ---------- ACTION NEEDED ----------
+  renderActionBand(expiring30);
+}
+
+function renderActionBand(expiring30) {
+  const box = document.getElementById('action-band');
+  if (!box) return;
+  const topExpiring = expiring30
+    .map(x => ({ person: x.p, cert: x.c, days: daysUntil(x.c.expiryDate) }))
+    .sort((a, b) => a.days - b.days)
+    .slice(0, 5);
+  const atRisk = state.people
+    .map(p => ({ p, k: kpiFor(p) }))
+    .filter(x => x.k.status === 'At Risk' || x.k.status === 'Missed')
+    .slice(0, 3);
+
+  if (topExpiring.length === 0 && atRisk.length === 0) {
+    box.innerHTML = `
+      <div class="action-card action-ok">
+        <div class="action-title">✓ All clear</div>
+        <div class="action-sub">No certs expiring in the next 30 days and no KPIs at risk.</div>
+      </div>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="action-card">
+      <div class="action-title">⚠ Action Needed</div>
+      <div class="action-grid">
+        <div>
+          <div class="action-sub-title">Top ${topExpiring.length} expiring in 30 days</div>
+          ${topExpiring.length === 0
+            ? '<div class="action-empty">None.</div>'
+            : `<ul class="action-list">
+                ${topExpiring.map(x => `
+                  <li data-pid="${x.person.id}" onclick="openPersonProfile(this.dataset.pid)">
+                    <span class="action-name">${escapeHtml(x.person.name)}</span>
+                    <span class="action-meta">${escapeHtml(x.cert.name)} · <strong>${x.days}d</strong></span>
+                  </li>`).join('')}
+              </ul>`}
+        </div>
+        <div>
+          <div class="action-sub-title">KPIs at risk / missed</div>
+          ${atRisk.length === 0
+            ? '<div class="action-empty">None.</div>'
+            : `<ul class="action-list">
+                ${atRisk.map(({ p, k }) => `
+                  <li data-pid="${p.id}" onclick="openPersonProfile(this.dataset.pid)">
+                    <span class="action-name">${escapeHtml(p.name)}</span>
+                    <span class="action-meta">${k.achieved}/${k.target} · <strong>${k.status}</strong></span>
+                  </li>`).join('')}
+              </ul>`}
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 function renderChart(id, type, data, extraOpts = {}) {

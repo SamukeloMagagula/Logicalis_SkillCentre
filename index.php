@@ -107,17 +107,53 @@ $csrf = csrf_token();
   <main class="max-w-7xl mx-auto px-6 py-6">
 
     <section class="tab-panel" data-tab="overview">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="chart-card"><h4>Certs by Vendor</h4><div class="chart-wrap"><canvas id="chart-vendor"></canvas></div></div>
+
+      <!-- HERO BAND: three big primary KPIs -->
+      <div class="hero-band">
+        <div class="hero-tile hero-success">
+          <div class="hero-label">Pass Rate</div>
+          <div class="hero-value" id="hero-pass-rate">0%</div>
+          <div class="hero-sub" id="hero-pass-rate-sub">0 passed · 0 attempts</div>
+        </div>
+        <div class="hero-tile hero-accent">
+          <div class="hero-label">Passed Year-to-Date</div>
+          <div class="hero-value" id="hero-passed-ytd">0</div>
+          <div class="hero-sub" id="hero-passed-ytd-sub">across 0 people</div>
+        </div>
+        <div class="hero-tile hero-warn">
+          <div class="hero-label">Expiring in 30 Days</div>
+          <div class="hero-value" id="hero-expiring-30">0</div>
+          <div class="hero-sub" id="hero-expiring-30-sub">0 in next 90 days</div>
+        </div>
+      </div>
+
+      <!-- TRENDS -->
+      <div class="chart-card mt-4">
+        <h4>Passes per Month · Last 12 Months</h4>
+        <div class="chart-wrap"><canvas id="chart-passes-trend"></canvas></div>
+      </div>
+
+      <!-- 2x2 MIX -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+        <div class="chart-card"><h4>Passes by Vendor</h4><div class="chart-wrap"><canvas id="chart-vendor"></canvas></div></div>
         <div class="chart-card"><h4>Passes by Department</h4><div class="chart-wrap"><canvas id="chart-department"></canvas></div></div>
+        <div class="chart-card"><h4>Expiry Timeline · Next 12 Months</h4><div class="chart-wrap"><canvas id="chart-expiry"></canvas></div></div>
         <div class="chart-card"><h4>KPI Status</h4><div class="chart-wrap"><canvas id="chart-kpi"></canvas></div></div>
-        <div class="chart-card"><h4>Cert Status Breakdown</h4><div class="chart-wrap"><canvas id="chart-status"></canvas></div></div>
-        <div class="chart-card"><h4>Expiry Timeline (next 12 months)</h4><div class="chart-wrap"><canvas id="chart-expiry"></canvas></div></div>
+      </div>
+
+      <!-- TALENT INSIGHTS -->
+      <h3 class="section-heading">Talent Insights</h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="chart-card"><h4>Qualifications by Institution</h4><div class="chart-wrap"><canvas id="chart-qualifications"></canvas></div></div>
         <div class="chart-card">
           <h4>Top Performers</h4>
           <div id="top-performers" class="text-sm"></div>
         </div>
       </div>
+
+      <!-- ACTION NEEDED -->
+      <div class="action-band mt-6" id="action-band"></div>
+
     </section>
 
     <section class="tab-panel" data-tab="people" style="display:none;">
