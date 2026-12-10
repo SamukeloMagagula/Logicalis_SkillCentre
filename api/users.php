@@ -25,7 +25,7 @@ if ($method === 'POST' && $action === 'create_user') {
     $u = clean_str($body['username'] ?? '', 64);
     $p = (string)($body['password'] ?? '');
     if (!$u || strlen($u) < 3) json_response(['error' => 'username_too_short'], 400);
-    if (strlen($p) < 8)         json_response(['error' => 'password_too_short'], 400);
+    if ($err = validate_password($p)) json_response(['error' => $err], 400);
     try {
         $hash = password_hash($p, PASSWORD_DEFAULT);
         db()->prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)')
@@ -61,7 +61,7 @@ if ($method === 'POST' && $action === 'reset_password') {
     $id = clean_int($body['id'] ?? 0);
     $p  = (string)($body['password'] ?? '');
     if (!$id)              json_response(['error' => 'id_required'], 400);
-    if (strlen($p) < 8)    json_response(['error' => 'password_too_short'], 400);
+    if ($err = validate_password($p)) json_response(['error' => $err], 400);
 
     $hash = password_hash($p, PASSWORD_DEFAULT);
     db()->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([$hash, $id]);

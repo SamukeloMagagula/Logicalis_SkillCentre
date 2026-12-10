@@ -18,11 +18,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Session expired. Try again.';
     } elseif ($user === '' || $pass === '') {
         $error = 'Enter a username and password.';
+    } elseif (login_is_locked_out($user)) {
+        $error = 'Too many failed attempts. Try again in 15 minutes.';
+        usleep(600_000);
     } elseif (login($user, $pass)) {
         header('Location: index.php');
         exit;
     } else {
-        $error = 'Invalid credentials.';
+        $error = login_is_locked_out($user)
+            ? 'Too many failed attempts. Try again in 15 minutes.'
+            : 'Invalid credentials.';
         usleep(600_000);
     }
 }

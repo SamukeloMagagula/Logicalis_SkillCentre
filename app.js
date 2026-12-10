@@ -1599,7 +1599,7 @@ function openUserModal() {
         </div>
         <div class="space-y-3">
           <div><label>Username</label><input class="input" id="u-name" autocomplete="off" placeholder="At least 3 characters"></div>
-          <div><label>Password</label><input class="input" type="password" id="u-pass" autocomplete="new-password" placeholder="At least 8 characters"></div>
+          <div><label>Password</label><input class="input" type="password" id="u-pass" autocomplete="new-password" placeholder="At least 12 chars, mix of upper/lower/digit/symbol"></div>
         </div>
         <div class="flex justify-end gap-2 mt-6">
           <button class="px-4 py-2 rounded border" onclick="closeModal()">Cancel</button>
@@ -1614,16 +1614,31 @@ async function saveUser() {
   const username = document.getElementById('u-name').value.trim();
   const password = document.getElementById('u-pass').value;
   if (username.length < 3) { toast('Username must be at least 3 characters.', 'error'); return; }
-  if (password.length < 8) { toast('Password must be at least 8 characters.', 'error'); return; }
+  const pwErr = checkPasswordPolicy(password);
+  if (pwErr) { toast(pwErr, 'error'); return; }
   try {
     await api('api/users.php', { method: 'POST', body: { action: 'create_user', username, password } });
     closeModal();
     toast(`User ${username} created.`, 'ok', 'Saved');
     renderUsers();
   } catch (err) {
-    const msg = err.message === 'username_exists' ? 'That username is taken.' : err.message;
+    const msg = err.message === 'username_exists' ? 'That username is taken.'
+              : err.message === 'password_too_short' ? 'Password must be at least 12 characters.'
+              : err.message === 'password_too_weak' ? 'Password must mix at least 3 of: upper, lower, digit, symbol.'
+              : err.message;
     toast(msg, 'error', 'Cannot create');
   }
+}
+
+function checkPasswordPolicy(p) {
+  if (p.length < 12) return 'Password must be at least 12 characters.';
+  let classes = 0;
+  if (/[a-z]/.test(p)) classes++;
+  if (/[A-Z]/.test(p)) classes++;
+  if (/[0-9]/.test(p)) classes++;
+  if (/[^a-zA-Z0-9]/.test(p)) classes++;
+  if (classes < 3) return 'Password must mix at least 3 of: upper, lower, digit, symbol.';
+  return null;
 }
 
 async function deleteUser(id, username) {
@@ -1641,14 +1656,18 @@ async function deleteUser(id, username) {
 }
 
 async function resetUserPassword(id, username) {
-  const pw = prompt(`New password for ${username} (at least 8 characters):`);
+  const pw = prompt(`New password for ${username}\n(min 12 chars, mix of upper/lower/digit/symbol):`);
   if (pw === null) return;
-  if (pw.length < 8) { toast('Password must be at least 8 characters.', 'error'); return; }
+  const pwErr = checkPasswordPolicy(pw);
+  if (pwErr) { toast(pwErr, 'error'); return; }
   try {
     await api('api/users.php', { method: 'POST', body: { action: 'reset_password', id, password: pw } });
     toast(`Password reset for ${username}.`, 'ok');
   } catch (err) {
-    toast(err.message, 'error', 'Reset failed');
+    const msg = err.message === 'password_too_short' ? 'Password must be at least 12 characters.'
+              : err.message === 'password_too_weak' ? 'Password must mix at least 3 of: upper, lower, digit, symbol.'
+              : err.message;
+    toast(msg, 'error', 'Reset failed');
   }
 }
 

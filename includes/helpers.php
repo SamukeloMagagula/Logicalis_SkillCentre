@@ -62,6 +62,17 @@ function clean_decimal($v): ?string {
     return number_format((float)$v, 2, '.', '');
 }
 
+function validate_password(string $p): ?string {
+    if (strlen($p) < 12) return 'password_too_short';
+    $classes = 0;
+    if (preg_match('/[a-z]/', $p)) $classes++;
+    if (preg_match('/[A-Z]/', $p)) $classes++;
+    if (preg_match('/[0-9]/', $p)) $classes++;
+    if (preg_match('/[^a-zA-Z0-9]/', $p)) $classes++;
+    if ($classes < 3) return 'password_too_weak';
+    return null;
+}
+
 function send_security_headers(): void {
     if (headers_sent()) return;
     header('X-Content-Type-Options: nosniff');

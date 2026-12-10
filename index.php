@@ -236,6 +236,7 @@ $csrf = csrf_token();
           <option value="">All actions</option>
           <option value="login">login</option>
           <option value="login_failed">login_failed</option>
+          <option value="login_locked_out">login_locked_out</option>
           <option value="logout">logout</option>
           <option value="person_create">person_create</option>
           <option value="person_update">person_update</option>
