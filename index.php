@@ -268,6 +268,7 @@ $csrf = csrf_token();
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
+  <script src="js/utils.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
