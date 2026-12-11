@@ -1,5 +1,13 @@
--- SkillCentre MariaDB schema
--- Run once: mysql -u root -p < db/schema.sql
+-- SkillCentre — full MariaDB schema (single source of truth).
+--
+-- Fresh install:   mysql -u root -p < db/schema.sql
+-- Existing DB:     the same command is safe — every statement uses
+--                  IF NOT EXISTS, so re-running it changes nothing.
+--
+-- Add new tables or columns directly here. Keep every statement
+-- idempotent (CREATE TABLE IF NOT EXISTS, ADD COLUMN IF NOT EXISTS,
+-- CREATE INDEX IF NOT EXISTS) so this file stays safe to replay on
+-- any environment.
 
 CREATE DATABASE IF NOT EXISTS skillcentre
   DEFAULT CHARACTER SET utf8mb4
